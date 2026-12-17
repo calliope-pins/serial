@@ -1,1 +1,7 @@
-// Gib deinen Code hier ein
+
+namespace serial { // serial.ts
+/*
+
+
+*/
+} // serial.ts

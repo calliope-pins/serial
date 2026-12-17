@@ -7,7 +7,8 @@
     "files": [
         "main.blocks",
         "main.ts",
-        "README.md"
+        "README.md",
+        "serial.ts"
     ],
     "testFiles": [
         "test.ts"

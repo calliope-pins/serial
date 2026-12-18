@@ -40,11 +40,8 @@ namespace serial { // serial.ts
     //% group="Cytron 'Grove WiFi 8266' for micro:bit and beyond" subcategory="WLAN MQTT IoT"
     //% block="beim Start Grove RX/TX"
     export function init_serial() {
-        serial.redirect(
-            SerialPin.C17,
-            SerialPin.C16,
-            BaudRate.BaudRate115200
-        )
+        serial.redirect(<number>DigitalPin.C17, <number>DigitalPin.C16, BaudRate.BaudRate115200)
+        //serial.redirect(SerialPin.C17, SerialPin.C16, BaudRate.BaudRate115200)
         serial.setTxBufferSize(80)
         serial.setRxBufferSize(200)
         clear_response()

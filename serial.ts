@@ -41,7 +41,7 @@ namespace serial { // serial.ts
     //% block="beim Start Grove RX/TX"
     export function init_serial() {
         serial.redirect(<number>DigitalPin.C17, <number>DigitalPin.C16, BaudRate.BaudRate115200)
-        //serial.redirect(SerialPin.C17, SerialPin.C16, BaudRate.BaudRate115200)
+        //serial.redirect(SerialPin.C17, SerialPin.C16, BaudRate.BaudRate115200) // SerialPin kennt GitHub nicht.
         serial.setTxBufferSize(80)
         serial.setRxBufferSize(200)
         clear_response()

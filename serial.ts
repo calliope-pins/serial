@@ -1,39 +1,39 @@
 
 namespace serial { // serial.ts
-/*
-Unterstützte Module (WiFi und TCT/IP können alle, MQTT kann nur Cytron)
-
-Seeed Studio: Grove - UART WiFi V2 (ESP8285) https://www.seeedstudio.com/Grove-UART-WiFi-V2-ESP8285.html
-Wiki und AT Commands: https://wiki.seeedstudio.com/Grove-UART_Wifi_V2/#basic-at-commands
-AT+GMR (138 Zeichen müssen in serielle Puffergröße für RX passen):
-AT version:1.6.0.0(Feb 3 2018 12:00:06)
-SDK version:2.2.1(f42c330)
-compile time:Feb 12 2018 16:31:26
-Bin version(Wroom 02):1.6.1
-OK
-
-
-SparkFun: WiFi Module - ESP8266 (4MB Flash) https://www.sparkfun.com/wifi-module-esp8266-4mb-flash.html
-Verdrahtung und AT Commands: https://cdn.sparkfun.com/assets/f/e/5/6/f/ESP8266ModuleV2.pdf
-Chip Enable (EN) mit 3V3 verbinden rot, TX gelb, RX weiß
-AT+GMR (109 Zeichen müssen in serielle Puffergröße für RX passen):
-AT version:1.7.5.0(Oct 9 2021 09:26:04)
-SDK version:3.0.5(b29dcd3)
-compile time:Sep 15 2022 20:04:36
-OK
-
-
-Cytron: Grove WiFi 8266 - IoT for micro:bit and beyond https://www.cytron.io/p-grove-wifi-8266-iot-for-microbit-and-beyond
-AT Commands: https://docs.espressif.com/projects/esp-at/en/release-v2.2.0.0_esp8266/AT_Command_Set/index.html
-AT+GMR (187 Zeichen müssen in serielle Puffergröße für RX passen):
-AT version:2.2.0.0(b097cdf - ESP8266 - Jun 17 2021 12:57:45)
-SDK version:v3.4-22-g967752e2
-compile time(6800286):Aug 4 2021 17:34:06
-Bin version:2.2.0(Cytron_ESP-12F_WROOM-02)
-OK
-
-Lutz Elßner, Freiberg, Oktober 2025, Dezember 2026, lutz@elssner.net
-*/
+    /*
+    Unterstützte Module (WiFi und TCT/IP können alle, MQTT kann nur Cytron)
+    
+    Seeed Studio: Grove - UART WiFi V2 (ESP8285) https://www.seeedstudio.com/Grove-UART-WiFi-V2-ESP8285.html
+    Wiki und AT Commands: https://wiki.seeedstudio.com/Grove-UART_Wifi_V2/#basic-at-commands
+    AT+GMR (138 Zeichen müssen in serielle Puffergröße für RX passen):
+    AT version:1.6.0.0(Feb 3 2018 12:00:06)
+    SDK version:2.2.1(f42c330)
+    compile time:Feb 12 2018 16:31:26
+    Bin version(Wroom 02):1.6.1
+    OK
+    
+    
+    SparkFun: WiFi Module - ESP8266 (4MB Flash) https://www.sparkfun.com/wifi-module-esp8266-4mb-flash.html
+    Verdrahtung und AT Commands: https://cdn.sparkfun.com/assets/f/e/5/6/f/ESP8266ModuleV2.pdf
+    Chip Enable (EN) mit 3V3 verbinden rot, TX gelb, RX weiß
+    AT+GMR (109 Zeichen müssen in serielle Puffergröße für RX passen):
+    AT version:1.7.5.0(Oct 9 2021 09:26:04)
+    SDK version:3.0.5(b29dcd3)
+    compile time:Sep 15 2022 20:04:36
+    OK
+    
+    
+    Cytron: Grove WiFi 8266 - IoT for micro:bit and beyond https://www.cytron.io/p-grove-wifi-8266-iot-for-microbit-and-beyond
+    AT Commands: https://docs.espressif.com/projects/esp-at/en/release-v2.2.0.0_esp8266/AT_Command_Set/index.html
+    AT+GMR (187 Zeichen müssen in serielle Puffergröße für RX passen):
+    AT version:2.2.0.0(b097cdf - ESP8266 - Jun 17 2021 12:57:45)
+    SDK version:v3.4-22-g967752e2
+    compile time(6800286):Aug 4 2021 17:34:06
+    Bin version:2.2.0(Cytron_ESP-12F_WROOM-02)
+    OK
+    
+    Lutz Elßner, Freiberg, Oktober 2025, Dezember 2026, lutz@elssner.net
+    */
     let q_response_array: string[] = [] // push in wait_response, max. Länge = 10
     let q_response_index = 0
 

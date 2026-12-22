@@ -10,7 +10,8 @@
         "main.ts",
         "README.md",
         "serial.ts",
-        "cytron_at_command_set.ts"
+        "cytron_at_command_set.ts",
+        "serialmp3.ts"
     ],
     "testFiles": [
         "test.ts"

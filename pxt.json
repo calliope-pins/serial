@@ -11,8 +11,7 @@
         "README.md",
         "serial.ts",
         "cytron_at_command_set.ts",
-        "serialmp3.ts",
-        "serial-read.cpp"
+        "serialmp3.ts"
     ],
     "testFiles": [
         "test.ts"

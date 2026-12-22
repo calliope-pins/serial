@@ -61,7 +61,7 @@ namespace serial { // serialmp3.ts
     const MICROBIT_MAKERBIT_MP3_TRACK_STARTED_ID = 756;
     const MICROBIT_MAKERBIT_MP3_TRACK_COMPLETED_ID = 757;
 
-    function readUntilResponseStart(): void {
+/*     function readUntilResponseStart(): void {
         let startFound = false;
         while (true) {
             while (serial.available() > 0) {
@@ -76,8 +76,85 @@ namespace serial { // serialmp3.ts
             }
             basic.pause(200);
         }
+    } 
+
+    function readUntilResponseStart(): void {
+        let startFound = false;
+        while (true) {
+            const buf = serial.readBuffer(0);
+            for (let i = 0; i < buf.length; i++) {
+                const c = buf[i];
+                if (c == YX5300.ResponseType.RESPONSE_START_BYTE) {
+                    startFound = true;
+                } else if (startFound && c == YX5300.ResponseType.RESPONSE_VER_BYTE) {
+                    return;
+                } else {
+                    startFound = false;
+                }
+            }
+            basic.pause(200);
+        }
+    }*/
+    let rxQueue: number[] = [];
+
+    function nextByte(): number {
+        while (rxQueue.length == 0) {
+            const buf = serial.readBuffer(0);
+            if (buf.length > 0) {
+                for (let i = 0; i < buf.length; i++) {
+                    rxQueue.push(buf[i]);
+                }
+            } else {
+                basic.pause(50);
+            }
+        }
+        return rxQueue.shift();
     }
 
+    function readUntilResponseStart(): void {
+        let startFound = false;
+        while (true) {
+            const c = nextByte();
+            if (c == YX5300.ResponseType.RESPONSE_START_BYTE) {
+                startFound = true;
+            } else if (startFound && c == YX5300.ResponseType.RESPONSE_VER_BYTE) {
+                return;
+            } else {
+                startFound = false;
+            }
+        }
+    }
+
+    function readSerial() {
+        serial.setRxBufferSize(32);
+
+        const buffer: Buffer = pins.createBuffer(10);
+
+        buffer.setNumber(
+            NumberFormat.UInt8LE,
+            0,
+            YX5300.ResponseType.RESPONSE_START_BYTE
+        );
+        buffer.setNumber(
+            NumberFormat.UInt8LE,
+            1,
+            YX5300.ResponseType.RESPONSE_VER_BYTE
+        );
+
+        while (true) {
+            readUntilResponseStart();
+
+            for (let bufferIndex = 2; bufferIndex < 10; bufferIndex++) {
+                const c = nextByte();
+                buffer.setNumber(NumberFormat.UInt8LE, bufferIndex, c);
+            }
+
+            const response = YX5300.decodeResponse(buffer);
+            handleResponse(response);
+        }
+    }
+
+/* 
     function readSerial() {
         serial.setRxBufferSize(32)
 
@@ -107,7 +184,7 @@ namespace serial { // serialmp3.ts
             const response = YX5300.decodeResponse(buffer);
             handleResponse(response);
         }
-    }
+    } */
 
     function handleResponse(response: YX5300.Response) {
         switch (response.type) {
@@ -134,7 +211,7 @@ namespace serial { // serialmp3.ts
         // The data low byte contains the playback status: stopped=0, playing=1, paused=2.
         deviceState.isPlaying = (response.payload & 0xFF) == 1;
     }
-
+ 
     function handleResponseTrackNotFound(response: YX5300.Response) {
         if (!deviceState) {
             return;
@@ -256,7 +333,7 @@ namespace serial { // serialmp3.ts
     //% folder.min=1 folder.max=99
     //% weight=48
     export function playMp3TrackFromFolder(track: number, folder: number, repeat: Mp3Repeat): void {
-        /*  if (!deviceState) {
+         if (!deviceState) {
              connectSerialMp3(DigitalPin.P0, DigitalPin.P1);
          }
  
@@ -268,7 +345,7 @@ namespace serial { // serialmp3.ts
          deviceState.playMode = PlayMode.Track;
          deviceState.repeat = repeat;
          deviceState.maxTracksInFolder = YX5300.MAX_TRACKS_PER_FOLDER;
-         playTrackOnDevice(deviceState); */
+         playTrackOnDevice(deviceState);
     }
 
 
@@ -684,14 +761,14 @@ namespace serial { // serialmp3.ts
 
     // Returns the first byte from the RX buffer or -1 if no data is available.
 
-    //% shim=serial::read
-    export function read(): number { return -1 }
+    // shim=serial::read
+    //export function read(): number { return -1 }
 
 
 
     // Returns the number of currently available bytes in the RX buffer.
 
-    //% shim=serial::available
-    export function available(): number { return 0 }
+    // shim=serial::available
+    //export function available(): number { return 0 }
 
 } // serialmp3.ts

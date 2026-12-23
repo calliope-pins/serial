@@ -48,12 +48,15 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
             lastTrackEventValue: 0,
             isPlaying: false,
 
+            sdCardReady: 0,
+
             // QUERY bedeutet - es kommt eine Response mit dem CommandCode
             QUERY_VOLUME: 0,
             QUERY_TOTAL_TRACK_COUNT: 0,
             QUERY_TRACK: 0,
             QUERY_FOLDER_TRACK_COUNT: 0,
             QUERY_FOLDER_COUNT: 0
+
         }
 
         sendCommand(YX5300.selectDeviceTfCard())
@@ -70,6 +73,10 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
         Titel,
         //% block="Lautstärke"
         Volume,
+
+
+        sdCardReady,
+
 
         // QUERY bedeutet - es kommt eine Response mit dem CommandCode
         //% block="43 Lautstärke"
@@ -95,6 +102,11 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
                 return q_deviceState ? q_deviceState.lastTrackEventValue : 1
             case eMp3Status.Volume:
                 return q_deviceState ? q_deviceState.volume : 30
+
+            case eMp3Status.sdCardReady:
+                //const r = q_deviceState ? q_deviceState.sdCardReady : false
+                //return r ? 1 : 0
+                return q_deviceState ? q_deviceState.sdCardReady : 8
 
 
             // QUERY bedeutet - es kommt eine Response mit dem CommandCode
@@ -237,6 +249,10 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
             case eMp3Command.RANDOM:
                 sendCommand(YX5300.playRandom()) // ergänzt
                 break
+            case eMp3Command.RESET:
+                sendCommand(YX5300.reset()) // ergänzt
+                control.waitMicros(3000000) // 1s
+                break
         }
     }
 
@@ -312,6 +328,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
         UNMUTE,
         //% block="spiele zufälligen Titel"
         RANDOM,
+        RESET,
 
         //QUERY_VOLUME,
         //QUERY_TRACK,
@@ -338,6 +355,8 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
         previousTrackCompletedResponse: int16;
         lastTrackEventValue: uint16;
         isPlaying: boolean;
+
+        sdCardReady: number; //boolean;
 
         QUERY_VOLUME: uint16;
         QUERY_TOTAL_TRACK_COUNT: uint16;
@@ -387,7 +406,15 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
             readUntilResponseStart()
 
             for (let offset = 2; offset < 10; offset++) {
-                buffer[offset] = nextByte()
+                const c = nextByte()
+                if (c == YX5300.ResponseType.RESPONSE_START_BYTE) {
+                    // Vorheriges Paket war unvollständig! Neu synchronisieren:
+                    offset = 0 // danach prüft nextByte() auf RESPONSE_VER_BYTE
+                    break
+                }
+                buffer[offset] = c
+
+                //buffer[offset] = nextByte()
             }
 
             handleResponse(YX5300.decodeResponse(buffer))
@@ -405,6 +432,10 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
                     handleResponseTrackCompleted(response) // control.raiseEvent(MICROBIT_MAKERBIT_MP3_TRACK_COMPLETED_ID, q_deviceState.track)
                     break
 
+                case YX5300.ResponseType.INIT:
+                    q_deviceState.sdCardReady = response.payload
+                    //q_deviceState.sdCardReady = (response.payload & 0x02) == 0x02
+                    break
 
                 // QUERY bedeutet - es kommt eine Response mit dem CommandCode
                 case YX5300.ResponseType.QUERY_STATUS:
@@ -516,7 +547,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
         export const MAX_TRACKS_PER_FOLDER = 255
 
         const enum CommandCode {
-            PLAY_NEXT_TRACK = 0x01,
+            PLAY_NEXT_TRACK = 0x01, // 0x01 bis 0x19: Reine Steuerbefehle (Play, Pause, Lautstärke, Ordner wählen usw.).
             PLAY_PREV_TRACK = 0x02,
             PLAY_TRACK = 0x03,
             INCREASE_VOLUME = 0x04,
@@ -534,7 +565,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
             REPEAT_CURRENT_TRACK = 0x19,
             MUTE = 0x1a,
 
-            // QUERY bedeutet - es kommt eine Response
+            // QUERY bedeutet - es kommt eine Response • 0x41 bis 0x4F: Reine Abfragen (Queries wie 0x48, 0x4C, 0x4E).
             QUERY_STATUS = 0x42,
             QUERY_VOLUME = 0x43,
             QUERY_TOTAL_TRACK_COUNT = 0x48, // liefert die Gesamtanzahl aller abspielbaren Audiodateien (MP3/WAV) auf der gesamten SD-Karte zurück.
@@ -548,10 +579,12 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
             RESPONSE_START_BYTE = 0x7e,
             RESPONSE_VER_BYTE = 0xff,
             RESPONSE_ENDING_BYTE = 0xef,
-            TF_CARD_INSERT = 0x3a,
+            //TF_CARD_INSERT = 0x3a,
+            //TF_CARD_REMOVE = 0x3b,          // eingefügt
             TRACK_COMPLETED = 0x3d,
+            INIT = 0x3f,                    // eingefügt
             TRACK_NOT_FOUND = 0x40,
-            ACK = 0x41,
+            //ACK = 0x41,
 
             // QUERY bedeutet - es kommt eine Response mit dem CommandCode
             QUERY_STATUS = 0x42,
@@ -561,7 +594,15 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
             QUERY_FOLDER_TRACK_COUNT = 0x4e,
             QUERY_FOLDER_COUNT = 0x4f,
         }
-
+        /*
+1. Aktive Abfrage per 0x48 (QUERY_TOTAL_TRACK_COUNT) oder 0x3F (QUERY_ONLINE_DEVICES):
+    • Über 0x48: Sende 0x48 (Gesamtanzahl der Tracks). Kommt eine Zahl > 0 zurück, steckt eine lesbare SD-Karte mit MP3s drin. Kommt 0 zurück oder antwortet der Chip mit dem Fehlercode 0x40 (ERROR) (Parameter 0x01 = Modul beschäftigt / keine Karte bzw. 0x03 / 0x04 = SD-Karte nicht gefunden / Lesefehler), fehlt die Karte.
+    • Über 0x3F (Initialisierung / Online-Geräte abfragen): Sendest du 7E FF 06 3F 00 00 00 FE BC EF, antwortet der Chip ebenfalls mit 0x3F. Steht in Byte 6 (DAT2) der Wert 0x02 (Bit 1 gesetzt), ist die TF-/SD-Karte online und bereit. Steht dort 0x00, ist keine Karte eingelegt.
+2. Live-Überwachung im Betrieb (0x3A und 0x3B kombinieren):
+    • Wenn du den Status dauerhaft in einer Variable sdKarteVorhanden: boolean aktuell halten willst, kombinierst du am besten beides:
+        • Beim Start einmalig mit 0x3F (oder 0x48) prüfen, ob die Karte schon drin steckt.
+        • In deinem handleResponse() zusätzlich auf 0x3A (TF_CARD_INSERT) -> true und 0x3B (TF_CARD_REMOVE) -> false reagieren, falls jemand die Karte im laufenden Betrieb zieht oder einsteckt.
+        */
         let commandBuffer: Buffer = undefined
 
         function composeSerialCommand(command: CommandCode, dataHigh: number, dataLow: number): Buffer {
@@ -611,6 +652,13 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
         export function selectDeviceTfCard(): Buffer {
             return composeSerialCommand(CommandCode.SELECT_DEVICE, 0x00, 0x02)
         }
+
+        // RESET
+        export function reset(): Buffer {
+            return composeSerialCommand(CommandCode.RESET, 0x00, 0x00)
+        }
+
+
 
         export function resume(): Buffer {
             return composeSerialCommand(CommandCode.RESUME, 0x00, 0x00)

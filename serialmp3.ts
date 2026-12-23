@@ -1,6 +1,24 @@
 namespace serial { // serialmp3.ts
     /*
-    
+Hier sind die wichtigsten Quellen zum Nachschlagen der Hex-Befehle und Rückgabewerte:
+• Offizielles Chip-Datenblatt (PDF): Das originale YX5300-24SS Datasheet V1.0 (GitHub) beschreibt den Chip selbst inklusive Pinout und des kompletten seriellen Protokolls.
+https://github.com/0xcafed00d/yx5300/blob/master/docs/YX5300-24SS%20Datasheet%20V1.0.pdf
+
+• Modul-Handbuch (PDF): Das Catalex Serial MP3 Player Manual (PDF) erklärt speziell die fertige Platine (Pins, Spannungsversorgung 3,2–5,2 V, 9600 Baud) und listet alle 10-Byte-Befehlspakete mit Beispielen auf.
+https://geekmatic.in.ua/pdf/Catalex_MP3_board.pdf
+
+• Deutsche Übersicht & Befehlsreferenz: Auf Makershop.de (YX5300/YX6300 Modul) findest du ein deutsches Datenblatt, ein Tutorial sowie eine direkte Befehlsreferenz als PDF.
+https://www.makershop.de/module/audio/yx5300-mp3/
+
+• Praxistipps & SD-Karten-Struktur: Eine sehr gute Erklärung (inklusive typischer Stolperfallen bei der Ordnerstruktur 01/001xxx.mp3) bietet Wolles Elektronikkiste. [1] (https://geekmatic.in.ua/pdf/Catalex_MP3_board.pdf), [2] (https://github.com/0xcafed00d/yx5300/blob/master/docs/YX5300-24SS%20Datasheet%20V1.0.pdf), [3] (https://www.makershop.de/module/audio/yx5300-mp3/), [4] (https://wolles-elektronikkiste.de/en/mp3-player-yx5300)
+https://wolles-elektronikkiste.de/en/mp3-player-yx5300
+
+Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
+
+• Kommunikation: UART TTL (3,3 V / 5 V kompatibel), fest auf 9600 Baud.
+• Befehlsformat (10 Bytes): 7E FF 06 [CMD] [FEEDBACK] [DAT1] [DAT2] [CS_H] [CS_L] EF (wobei die 2-Byte-Checksumme CS_H/CS_L bei vielen Modulen optional ist, weshalb oft auch 8-Byte-Pakete ohne Checksumme akzeptiert werden).
+• Dateisystem: FAT16 oder FAT32 (Micro-SD bis 32 GB), Ordner zweistellig (01 bis 99), Dateien dreistellig beginnend (001...mp3 bis 255...mp3). [1] (https://wolles-elektronikkiste.de/en/mp3-player-yx5300), [2] (https://geekmatic.in.ua/pdf/Catalex_MP3_board.pdf), [3] (https://envistiamall.com/es/blogs/learn/yx5300-uart-ttl-serial-control-mp3-music-player-module-user-guide), [4] (https://forum.arduino.cc/t/serial-mp3-player-yx5300/1019813)
+
     */
     let q_deviceState: iDeviceState = undefined
 
@@ -30,7 +48,9 @@ namespace serial { // serialmp3.ts
             lastTrackEventValue: 0,
             isPlaying: false,
 
+            // QUERY bedeutet - es kommt eine Response mit dem CommandCode
             QUERY_VOLUME: 0,
+            QUERY_TOTAL_TRACK_COUNT: 0,
             QUERY_TRACK: 0,
             QUERY_FOLDER_TRACK_COUNT: 0,
             QUERY_FOLDER_COUNT: 0
@@ -51,15 +71,23 @@ namespace serial { // serialmp3.ts
         //% block="Lautstärke"
         Volume,
 
+        // QUERY bedeutet - es kommt eine Response mit dem CommandCode
+        //% block="43 Lautstärke"
         qVOLUME,
+        //% block="48 Anzahl Audiodateien auf der SD Karte"
+        qTOTAL_TRACK_COUNT,
+        //% block="4c globaler FAT-Dateiindex auf der SD Karte"
         qTRACK,
+        //% block="4e Anzahl Titel im Ordner:"
         qFOLDER_TRACK_COUNT,
+        //% block="4f Anzahl Ordner, Unterordner auf der SD Karte"
         qFOLDER_COUNT
     }
 
     //% group="Serial MP3 Player YX5300" subcategory="MP3 Player" color=#000080
-    //% block="MP3 %e" weight=40
-    export function mp3Status(e: eMp3Status): number {
+    //% block="MP3 %e || Ordner %ordner" weight=40
+    //% ordner.min=1 ordner.max=99 
+    export function mp3Status(e: eMp3Status, ordner?: number): number {
         switch (e) {
             case eMp3Status.Ordner:
                 return q_deviceState ? q_deviceState.folder : 1
@@ -69,27 +97,31 @@ namespace serial { // serialmp3.ts
                 return q_deviceState ? q_deviceState.volume : 30
 
 
+            // QUERY bedeutet - es kommt eine Response mit dem CommandCode
             case eMp3Status.qVOLUME:
                 sendCommand(YX5300.queryVolume())
-                //runMp3Command(eMp3Command.QUERY_VOLUME)
                 basic.pause(100)
                 return q_deviceState ? q_deviceState.QUERY_VOLUME : 0
 
+            case eMp3Status.qTOTAL_TRACK_COUNT:
+                sendCommand(YX5300.queryTotalTrackCount())
+                basic.pause(100)
+                return q_deviceState ? q_deviceState.QUERY_TOTAL_TRACK_COUNT : 0
+
             case eMp3Status.qTRACK:
                 sendCommand(YX5300.queryTrack())
-                //runMp3Command(eMp3Command.QUERY_TRACK)
                 basic.pause(100)
                 return q_deviceState ? q_deviceState.QUERY_TRACK : 0
 
             case eMp3Status.qFOLDER_TRACK_COUNT:
-                sendCommand(YX5300.queryFolderTrackCount(1))
-                //runMp3Command(eMp3Command.QUERY_FOLDER_TRACK_COUNT)
+                if (ordner === undefined)
+                    ordner = q_deviceState.folder
+                sendCommand(YX5300.queryFolderTrackCount(ordner))
                 basic.pause(100)
                 return q_deviceState ? q_deviceState.QUERY_FOLDER_TRACK_COUNT : 0
 
             case eMp3Status.qFOLDER_COUNT:
                 sendCommand(YX5300.queryFolderCount())
-                //runMp3Command(eMp3Command.QUERY_FOLDER_COUNT)
                 basic.pause(100)
                 return q_deviceState ? q_deviceState.QUERY_FOLDER_COUNT : 0
 
@@ -201,13 +233,10 @@ namespace serial { // serialmp3.ts
             case eMp3Command.UNMUTE:
                 sendCommand(YX5300.unmute())
                 break
-            case eMp3Command.RANDOM:
-                sendCommand(YX5300.playRandom())
-                break
 
-            //case eMp3Command.QUERY_FOLDER_COUNT:
-            //    sendCommand(YX5300.queryFolderCount())
-            //    break
+            case eMp3Command.RANDOM:
+                sendCommand(YX5300.playRandom()) // ergänzt
+                break
         }
     }
 
@@ -310,10 +339,11 @@ namespace serial { // serialmp3.ts
         lastTrackEventValue: uint16;
         isPlaying: boolean;
 
-        QUERY_VOLUME: int16;
-        QUERY_TRACK: int16;
-        QUERY_FOLDER_TRACK_COUNT: int16;
-        QUERY_FOLDER_COUNT: int16
+        QUERY_VOLUME: uint16;
+        QUERY_TOTAL_TRACK_COUNT: uint16;
+        QUERY_TRACK: uint16;
+        QUERY_FOLDER_TRACK_COUNT: uint16;
+        QUERY_FOLDER_COUNT: uint16
     }
 
 
@@ -366,36 +396,48 @@ namespace serial { // serialmp3.ts
 
 
     function handleResponse(response: YX5300.Response) {
-        switch (response.type) {
-            case YX5300.ResponseType.TRACK_NOT_FOUND:
-                handleResponseTrackNotFound(response)
-                break
-            case YX5300.ResponseType.TRACK_COMPLETED:
-                handleResponseTrackCompleted(response)
-                break
-            case YX5300.ResponseType.PLAYBACK_STATUS:
-                handleResponseStatus(response)
-                break
+        if (q_deviceState) {
+            switch (response.type) {
+                case YX5300.ResponseType.TRACK_NOT_FOUND:
+                    handleResponseTrackNotFound(response)
+                    break
+                case YX5300.ResponseType.TRACK_COMPLETED:
+                    handleResponseTrackCompleted(response) // control.raiseEvent(MICROBIT_MAKERBIT_MP3_TRACK_COMPLETED_ID, q_deviceState.track)
+                    break
 
-            case YX5300.ResponseType.VOLUME:
-                q_deviceState.QUERY_VOLUME = response.payload
-                break
-            case YX5300.ResponseType.CURRENT_TRACK:
-                q_deviceState.QUERY_TRACK = response.payload
-                break
-            case YX5300.ResponseType.FOLDER_TRACK_COUNT:
-                q_deviceState.QUERY_FOLDER_TRACK_COUNT = response.payload
-                break
 
-            case YX5300.ResponseType.FOLDER_COUNT:
-                q_deviceState.QUERY_FOLDER_COUNT = response.payload
-                break
-                
-            default:
-                break
+                // QUERY bedeutet - es kommt eine Response mit dem CommandCode
+                case YX5300.ResponseType.QUERY_STATUS:
+                    // The data high bytes contains the file store (TF is 2).
+                    // The data low byte contains the playback status: stopped=0, playing=1, paused=2.
+                    q_deviceState.isPlaying = (response.payload & 0xFF) == 1
+                    //handleResponseStatus(response)
+                    break
+
+                case YX5300.ResponseType.QUERY_VOLUME:
+                    q_deviceState.QUERY_VOLUME = response.payload
+                    break
+
+                case YX5300.ResponseType.QUERY_TOTAL_TRACK_COUNT:
+                    q_deviceState.QUERY_TOTAL_TRACK_COUNT = response.payload
+                    break
+                case YX5300.ResponseType.QUERY_TRACK:
+                    q_deviceState.QUERY_TRACK = response.payload
+                    break
+                case YX5300.ResponseType.QUERY_FOLDER_TRACK_COUNT:
+                    q_deviceState.QUERY_FOLDER_TRACK_COUNT = response.payload
+                    break
+
+                case YX5300.ResponseType.QUERY_FOLDER_COUNT:
+                    q_deviceState.QUERY_FOLDER_COUNT = response.payload
+                    break
+
+                default:
+                    break
+            }
         }
     }
-
+    /*
     function handleResponseStatus(response: YX5300.Response) {
         if (!q_deviceState)
             return
@@ -404,8 +446,8 @@ namespace serial { // serialmp3.ts
         // The data low byte contains the playback status: stopped=0, playing=1, paused=2.
         q_deviceState.isPlaying = (response.payload & 0xFF) == 1
     }
-
-    function handleResponseTrackNotFound(response: YX5300.Response) {
+    */
+    function handleResponseTrackNotFound(response: YX5300.Response) { // kommt aus Endlosschleife inBackground readSerial
         if (!q_deviceState)
             return
 
@@ -420,7 +462,7 @@ namespace serial { // serialmp3.ts
         }
     }
 
-    function handleResponseTrackCompleted(response: YX5300.Response) {
+    function handleResponseTrackCompleted(response: YX5300.Response) { // kommt aus Endlosschleife inBackground readSerial
         if (!q_deviceState)
             return
 
@@ -434,7 +476,7 @@ namespace serial { // serialmp3.ts
             q_deviceState.lastTrackEventValue = q_deviceState.track
             q_deviceState.isPlaying = false
             if (q_deviceState.playMode === ePlayMode.Folder) {
-                q_deviceState.track++
+                q_deviceState.track++                           // hier wird der folgende Titel gestartet
                 playTrackOnDevice(q_deviceState)
             }
 
@@ -491,12 +533,14 @@ namespace serial { // serialmp3.ts
             PLAY_RANDOM = 0x18,
             REPEAT_CURRENT_TRACK = 0x19,
             MUTE = 0x1a,
+
+            // QUERY bedeutet - es kommt eine Response
             QUERY_STATUS = 0x42,
             QUERY_VOLUME = 0x43,
-            QUERY_TOTAL_TRACK_COUNT = 0x48,
-            QUERY_TRACK = 0x4c,
-            QUERY_FOLDER_TRACK_COUNT = 0x4e,
-            QUERY_FOLDER_COUNT = 0x4f
+            QUERY_TOTAL_TRACK_COUNT = 0x48, // liefert die Gesamtanzahl aller abspielbaren Audiodateien (MP3/WAV) auf der gesamten SD-Karte zurück.
+            QUERY_TRACK = 0x4c,             // aktuellen Titel abfragen, globaler FAT-Dateiindex auf der gesamten SD Karte, nicht im Ordner
+            QUERY_FOLDER_TRACK_COUNT = 0x4e,// Anzahl der Titel in dem als Parameter übergebenen Ordner
+            QUERY_FOLDER_COUNT = 0x4f       // alle FAT Ordner, Unterordner auch versteckte
         }
 
         export const enum ResponseType {
@@ -508,14 +552,14 @@ namespace serial { // serialmp3.ts
             TRACK_COMPLETED = 0x3d,
             TRACK_NOT_FOUND = 0x40,
             ACK = 0x41,
-            PLAYBACK_STATUS = 0x42,
-            VOLUME = 0x43,
 
-            TOTAL_TRACK_COUNT = 0x48, // eingefügt
-
-            CURRENT_TRACK = 0x4c,
-            FOLDER_TRACK_COUNT = 0x4e,
-            FOLDER_COUNT = 0x4f
+            // QUERY bedeutet - es kommt eine Response mit dem CommandCode
+            QUERY_STATUS = 0x42,
+            QUERY_VOLUME = 0x43,
+            QUERY_TOTAL_TRACK_COUNT = 0x48, // eingefügt
+            QUERY_TRACK = 0x4c,
+            QUERY_FOLDER_TRACK_COUNT = 0x4e,
+            QUERY_FOLDER_COUNT = 0x4f,
         }
 
         let commandBuffer: Buffer = undefined
@@ -580,12 +624,17 @@ namespace serial { // serialmp3.ts
             return composeSerialCommand(CommandCode.PLAY_TRACK_FROM_FOLDER, folder, track)
         }
 
+        // QUERY bedeutet - es kommt eine Response mit dem CommandCode
         export function queryStatus(): Buffer {
             return composeSerialCommand(CommandCode.QUERY_STATUS, 0x00, 0x00)
         }
 
         export function queryVolume(): Buffer {
             return composeSerialCommand(CommandCode.QUERY_VOLUME, 0x00, 0x00)
+        }
+
+        export function queryTotalTrackCount(): Buffer {
+            return composeSerialCommand(CommandCode.QUERY_TOTAL_TRACK_COUNT, 0x00, 0x00) // neu
         }
 
         export function queryTrack(): Buffer {
@@ -599,6 +648,8 @@ namespace serial { // serialmp3.ts
         export function queryFolderCount(): Buffer {
             return composeSerialCommand(CommandCode.QUERY_FOLDER_COUNT, 0x00, 0x00)
         }
+        // QUERY bedeutet - es kommt eine Response mit dem CommandCode
+
 
         export function stop(): Buffer {
             return composeSerialCommand(CommandCode.STOP, 0x00, 0x00)
@@ -647,6 +698,19 @@ namespace serial { // serialmp3.ts
 
             return { type: type, payload: payload }
         }
+        /*
+Byte-Index	Bedeutung	Wert (Hex)	Erklärung
+0	Start-Byte	0x7E	Paketbeginn
+1	Version	0xFF	    Protokollversion
+2	Länge	0x06	    Anzahl der folgenden Bytes bis zur Checksumme
+3	Response-Code 0x4C	Antwort auf QUERY_TRACK (STS_PLAYING)
+4	Feedback	0x00	Standardmäßig 0x00
+5	Track High-Byte (DAT1)	z. B. 0x00	Oberes Byte der Titelnummer
+6	Track Low-Byte (DAT2)	z. B. 0x03	Unteres Byte der Titelnummer (hier: Track 3)
+7	Checksum High	0xFE	Prüfsumme High-Byte
+8	Checksum Low	0xAC	Prüfsumme Low-Byte
+9	End-Byte	0xEF	Paketende
+        */
     }
 
 } // serialmp3.ts

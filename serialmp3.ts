@@ -28,7 +28,12 @@ namespace serial { // serialmp3.ts
             volume: 30,
             previousTrackCompletedResponse: -1,
             lastTrackEventValue: 0,
-            isPlaying: false
+            isPlaying: false,
+
+            QUERY_VOLUME: 0,
+            QUERY_TRACK: 0,
+            QUERY_FOLDER_TRACK_COUNT: 0,
+            QUERY_FOLDER_COUNT: 0
         }
 
         sendCommand(YX5300.selectDeviceTfCard())
@@ -44,7 +49,12 @@ namespace serial { // serialmp3.ts
         Ordner,
         Titel,
         //% block="Lautstärke"
-        Volume
+        Volume,
+
+        qVOLUME,
+        qTRACK,
+        qFOLDER_TRACK_COUNT,
+        qFOLDER_COUNT
     }
 
     //% group="Serial MP3 Player YX5300" subcategory="MP3 Player" color=#000080
@@ -57,6 +67,32 @@ namespace serial { // serialmp3.ts
                 return q_deviceState ? q_deviceState.lastTrackEventValue : 1
             case eMp3Status.Volume:
                 return q_deviceState ? q_deviceState.volume : 30
+
+
+            case eMp3Status.qVOLUME:
+                sendCommand(YX5300.queryVolume())
+                //runMp3Command(eMp3Command.QUERY_VOLUME)
+                basic.pause(100)
+                return q_deviceState ? q_deviceState.QUERY_VOLUME : 0
+
+            case eMp3Status.qTRACK:
+                sendCommand(YX5300.queryTrack())
+                //runMp3Command(eMp3Command.QUERY_TRACK)
+                basic.pause(100)
+                return q_deviceState ? q_deviceState.QUERY_TRACK : 0
+
+            case eMp3Status.qFOLDER_TRACK_COUNT:
+                sendCommand(YX5300.queryFolderTrackCount(1))
+                //runMp3Command(eMp3Command.QUERY_FOLDER_TRACK_COUNT)
+                basic.pause(100)
+                return q_deviceState ? q_deviceState.QUERY_FOLDER_TRACK_COUNT : 0
+
+            case eMp3Status.qFOLDER_COUNT:
+                sendCommand(YX5300.queryFolderCount())
+                //runMp3Command(eMp3Command.QUERY_FOLDER_COUNT)
+                basic.pause(100)
+                return q_deviceState ? q_deviceState.QUERY_FOLDER_COUNT : 0
+
             default:
                 return 0
         }
@@ -91,12 +127,12 @@ namespace serial { // serialmp3.ts
         q_deviceState.repeat = repeat & 0x01
         q_deviceState.maxTracksInFolder = YX5300.MAX_TRACKS_PER_FOLDER
         playTrackOnDevice(q_deviceState)
-        if (repeat == eMp3Repeat.wait)
-            while (q_deviceState.isPlaying) {
-                basic.pause(250)
-                sendCommand(YX5300.queryStatus())
-                basic.pause(250)
-            }
+        //if (repeat == eMp3Repeat.wait)
+        //    while (q_deviceState.isPlaying) {
+        //        basic.pause(250)
+        //        sendCommand(YX5300.queryStatus())
+        //        basic.pause(250)
+        //    }
     }
 
     //% group="MP3 Kommandos" subcategory="MP3 Player" color=#000080
@@ -165,6 +201,13 @@ namespace serial { // serialmp3.ts
             case eMp3Command.UNMUTE:
                 sendCommand(YX5300.unmute())
                 break
+            case eMp3Command.RANDOM:
+                sendCommand(YX5300.playRandom())
+                break
+
+            //case eMp3Command.QUERY_FOLDER_COUNT:
+            //    sendCommand(YX5300.queryFolderCount())
+            //    break
         }
     }
 
@@ -208,15 +251,15 @@ namespace serial { // serialmp3.ts
     }
 
 
-  
+
 
     // ========== ENUMs
 
     export const enum eMp3Repeat {
         einmal = 0,
         dauerhaft = 1,
-        //% block="warte bis Titelende"
-        wait = 2
+        // block="warte bis Titelende"
+        //wait = 2
     }
 
     export const enum eMp3Command {
@@ -237,7 +280,14 @@ namespace serial { // serialmp3.ts
         //% block="stumm schalten"
         MUTE,
         //% block="laut schalten"
-        UNMUTE
+        UNMUTE,
+        //% block="spiele zufälligen Titel"
+        RANDOM,
+
+        //QUERY_VOLUME,
+        //QUERY_TRACK,
+        //QUERY_FOLDER_TRACK_COUNT,
+        //QUERY_FOLDER_COUNT
     }
 
     const enum ePlayMode {
@@ -259,6 +309,11 @@ namespace serial { // serialmp3.ts
         previousTrackCompletedResponse: int16;
         lastTrackEventValue: uint16;
         isPlaying: boolean;
+
+        QUERY_VOLUME: int16;
+        QUERY_TRACK: int16;
+        QUERY_FOLDER_TRACK_COUNT: int16;
+        QUERY_FOLDER_COUNT: int16
     }
 
 
@@ -290,6 +345,7 @@ namespace serial { // serialmp3.ts
         }
     }
 
+    // Endlosschleife inBackground
     function readSerial() {
         serial.setRxBufferSize(32)
 
@@ -308,7 +364,7 @@ namespace serial { // serialmp3.ts
         }
     }
 
-  
+
     function handleResponse(response: YX5300.Response) {
         switch (response.type) {
             case YX5300.ResponseType.TRACK_NOT_FOUND:
@@ -320,6 +376,21 @@ namespace serial { // serialmp3.ts
             case YX5300.ResponseType.PLAYBACK_STATUS:
                 handleResponseStatus(response)
                 break
+
+            case YX5300.ResponseType.VOLUME:
+                q_deviceState.QUERY_VOLUME = response.payload
+                break
+            case YX5300.ResponseType.CURRENT_TRACK:
+                q_deviceState.QUERY_TRACK = response.payload
+                break
+            case YX5300.ResponseType.FOLDER_TRACK_COUNT:
+                q_deviceState.QUERY_FOLDER_TRACK_COUNT = response.payload
+                break
+
+            case YX5300.ResponseType.FOLDER_COUNT:
+                q_deviceState.QUERY_FOLDER_COUNT = response.payload
+                break
+                
             default:
                 break
         }
@@ -425,7 +496,7 @@ namespace serial { // serialmp3.ts
             QUERY_TOTAL_TRACK_COUNT = 0x48,
             QUERY_TRACK = 0x4c,
             QUERY_FOLDER_TRACK_COUNT = 0x4e,
-            QUERY_FOLDER_COUNT = 0x4f,
+            QUERY_FOLDER_COUNT = 0x4f
         }
 
         export const enum ResponseType {
@@ -439,9 +510,12 @@ namespace serial { // serialmp3.ts
             ACK = 0x41,
             PLAYBACK_STATUS = 0x42,
             VOLUME = 0x43,
+
+            TOTAL_TRACK_COUNT = 0x48, // eingefügt
+
             CURRENT_TRACK = 0x4c,
             FOLDER_TRACK_COUNT = 0x4e,
-            FOLDER_COUNT = 0x4f,
+            FOLDER_COUNT = 0x4f
         }
 
         let commandBuffer: Buffer = undefined
@@ -542,7 +616,7 @@ namespace serial { // serialmp3.ts
             return composeSerialCommand(CommandCode.REPEAT_CURRENT_TRACK, 0x00, 0x00)
         }
 
-        export function disableRepeatMode(): Buffer {
+        function disableRepeatMode(): Buffer {
             return composeSerialCommand(CommandCode.REPEAT_CURRENT_TRACK, 0x00, 0x01)
         }
 
@@ -567,7 +641,7 @@ namespace serial { // serialmp3.ts
             if (response[9] != ResponseType.RESPONSE_ENDING_BYTE)
                 return { type: ResponseType.RESPONSE_INVALID }
 
-            const type = response.getNumber(NumberFormat.UInt8LE, 3)
+            const type = response[3] //.getNumber(NumberFormat.UInt8LE, 3)
 
             const payload = (response[5] << 8) | response[6]
 

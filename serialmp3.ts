@@ -1,13 +1,11 @@
 namespace serial { // serialmp3.ts
 
-    export const enum Mp3Repeat {
-        //% block="einmal"
-        No = 0,
-        //% block="dauerhaft"
-        Forever = 1,
+    export const enum eMp3Repeat {
+        einmal = 0,
+        dauerhaft = 1
     }
 
-    export const enum Mp3Command {
+    export const enum eMp3Command {
         //% block="spiele nächsten Titel"
         PLAY_NEXT_TRACK,
         //% block="spiele vorherigen Titel"
@@ -24,24 +22,20 @@ namespace serial { // serialmp3.ts
         STOP,
         //% block="stumm schalten"
         MUTE,
-        //% block="laut schlten"
-        UNMUTE,
+        //% block="laut schalten"
+        UNMUTE
     }
 
-    // color=#000080 icon="\uf001" block="serialMP3"
-    // namespace serialmp3 {
-    export const enum PlayMode {
+    const enum ePlayMode {
         Track = 0,
         Folder = 1,
     }
 
-    // groups='["On start","Commands"]'
-
-    interface DeviceState {
+    interface iDeviceState {
         track: uint16;
         folder: uint8;
-        playMode: PlayMode;
-        repeat: Mp3Repeat;
+        playMode: ePlayMode;
+        repeat: eMp3Repeat;
         maxTracksInFolder: uint8;
         volume: uint8;
         previousTrackCompletedResponse: int16;
@@ -49,10 +43,10 @@ namespace serial { // serialmp3.ts
         isPlaying: boolean;
     }
 
-    let deviceState: DeviceState = undefined;
+    let deviceState: iDeviceState = undefined
 
-    const MICROBIT_MAKERBIT_MP3_TRACK_STARTED_ID = 756;
-    const MICROBIT_MAKERBIT_MP3_TRACK_COMPLETED_ID = 757;
+    const MICROBIT_MAKERBIT_MP3_TRACK_STARTED_ID = 756
+    const MICROBIT_MAKERBIT_MP3_TRACK_COMPLETED_ID = 757
 
     /*     function readUntilResponseStart(): void {
             let startFound = false;
@@ -92,58 +86,60 @@ namespace serial { // serialmp3.ts
 
     function nextByte(): number {
         while (rxQueue.length == 0) {
-            const buf = serial.readBuffer(0);
-            if (buf.length > 0) {
+            const buf = serial.readBuffer(0)
+            if (buf.length > 0)
                 for (let i = 0; i < buf.length; i++) {
-                    rxQueue.push(buf[i]);
+                    rxQueue.push(buf[i])
                 }
-            } else {
-                basic.pause(50);
-            }
+            else
+                basic.pause(50)
         }
-        return rxQueue.shift();
+        return rxQueue.shift()
     }
 
     function readUntilResponseStart(): void {
-        let startFound = false;
+        let startFound = false
         while (true) {
-            const c = nextByte();
-            if (c == YX5300.ResponseType.RESPONSE_START_BYTE) {
-                startFound = true;
-            } else if (startFound && c == YX5300.ResponseType.RESPONSE_VER_BYTE) {
-                return;
-            } else {
-                startFound = false;
-            }
+            const c = nextByte()
+            if (c == YX5300.ResponseType.RESPONSE_START_BYTE)
+                startFound = true
+            else if (startFound && c == YX5300.ResponseType.RESPONSE_VER_BYTE)
+                return
+            else
+                startFound = false
         }
     }
 
     function readSerial() {
-        serial.setRxBufferSize(32);
+        serial.setRxBufferSize(32)
 
-        const buffer: Buffer = pins.createBuffer(10);
+        const buffer = Buffer.create(10) //: Buffer = pins.createBuffer(10);
+        buffer[0] = YX5300.ResponseType.RESPONSE_START_BYTE
+        buffer[1] = YX5300.ResponseType.RESPONSE_VER_BYTE
 
-        buffer.setNumber(
-            NumberFormat.UInt8LE,
-            0,
-            YX5300.ResponseType.RESPONSE_START_BYTE
-        );
-        buffer.setNumber(
-            NumberFormat.UInt8LE,
-            1,
-            YX5300.ResponseType.RESPONSE_VER_BYTE
-        );
+        //buffer.setNumber(
+        //    NumberFormat.UInt8LE,
+        //    0,
+        //    YX5300.ResponseType.RESPONSE_START_BYTE
+        //);
+        //buffer.setNumber(
+        //    NumberFormat.UInt8LE,
+        //    1,
+        //    YX5300.ResponseType.RESPONSE_VER_BYTE
+        //);
 
         while (true) {
-            readUntilResponseStart();
+            readUntilResponseStart()
 
-            for (let bufferIndex = 2; bufferIndex < 10; bufferIndex++) {
-                const c = nextByte();
-                buffer.setNumber(NumberFormat.UInt8LE, bufferIndex, c);
+            for (let offset = 2; offset < 10; offset++) {
+                buffer[offset] = nextByte()
+                //const c = nextByte();
+                //buffer.setNumber(NumberFormat.UInt8LE, offset, c);
             }
 
-            const response = YX5300.decodeResponse(buffer);
-            handleResponse(response);
+            handleResponse(YX5300.decodeResponse(buffer))
+            //const response = YX5300.decodeResponse(buffer);
+            //handleResponse(response);
         }
     }
 
@@ -182,44 +178,42 @@ namespace serial { // serialmp3.ts
     function handleResponse(response: YX5300.Response) {
         switch (response.type) {
             case YX5300.ResponseType.TRACK_NOT_FOUND:
-                handleResponseTrackNotFound(response);
-                break;
+                handleResponseTrackNotFound(response)
+                break
             case YX5300.ResponseType.TRACK_COMPLETED:
-                handleResponseTrackCompleted(response);
-                break;
+                handleResponseTrackCompleted(response)
+                break
             case YX5300.ResponseType.PLAYBACK_STATUS:
-                handleResponseStatus(response);
-                break;
+                handleResponseStatus(response)
+                break
             default:
-                break;
+                break
         }
     }
 
     function handleResponseStatus(response: YX5300.Response) {
         if (!deviceState) {
-            return;
+            return
         }
 
         // The data high bytes contains the file store (TF is 2).
         // The data low byte contains the playback status: stopped=0, playing=1, paused=2.
-        deviceState.isPlaying = (response.payload & 0xFF) == 1;
+        deviceState.isPlaying = (response.payload & 0xFF) == 1
     }
 
     function handleResponseTrackNotFound(response: YX5300.Response) {
-        if (!deviceState) {
-            return;
-        }
+        if (!deviceState) 
+            return
+        
+        deviceState.isPlaying = false
 
-        deviceState.isPlaying = false;
-
-        if (deviceState.track < deviceState.maxTracksInFolder) {
+        if (deviceState.track < deviceState.maxTracksInFolder) 
             deviceState.maxTracksInFolder = deviceState.track;
-        }
-
+        
         if (
             deviceState.track > 1 &&
-            deviceState.playMode === PlayMode.Folder &&
-            deviceState.repeat === Mp3Repeat.Forever
+            deviceState.playMode === ePlayMode.Folder &&
+            deviceState.repeat === eMp3Repeat.dauerhaft
         ) {
             deviceState.track = 1;
             playTrackOnDevice(deviceState);
@@ -227,10 +221,9 @@ namespace serial { // serialmp3.ts
     }
 
     function handleResponseTrackCompleted(response: YX5300.Response) {
-        if (!deviceState) {
-            return;
-        }
-
+        if (!deviceState) 
+            return
+        
         // At end of playback we receive up to two TRACK_COMPLETED events.
         // We use the 1st TRACK_COMPLETED event to notify playback as complete
         // or to advance folder play. A following 2nd event with same playload is ignored.
@@ -238,15 +231,15 @@ namespace serial { // serialmp3.ts
             control.raiseEvent(
                 MICROBIT_MAKERBIT_MP3_TRACK_COMPLETED_ID,
                 deviceState.track
-            );
-            deviceState.lastTrackEventValue = deviceState.track;
-            deviceState.isPlaying = false;
-            if (deviceState.playMode === PlayMode.Folder) {
-                deviceState.track++;
-                playTrackOnDevice(deviceState);
+            )
+            deviceState.lastTrackEventValue = deviceState.track
+            deviceState.isPlaying = false
+            if (deviceState.playMode === ePlayMode.Folder) {
+                deviceState.track++
+                playTrackOnDevice(deviceState)
             }
 
-            deviceState.previousTrackCompletedResponse = response.payload;
+            deviceState.previousTrackCompletedResponse = response.payload
         }
     }
     // ========== 
@@ -263,30 +256,29 @@ namespace serial { // serialmp3.ts
     //% block="MP3 Player RX %mp3RX TX %mp3TX" weight=50 
     //% mp3RX.defl=DigitalPin.C16 mp3TX.defl=DigitalPin.C17
     export function connectSerialMp3(mp3RX: DigitalPin, mp3TX: DigitalPin): void {
-        serial.redirect(mp3RX as number, mp3TX as number, BaudRate.BaudRate9600);
+        serial.redirect(mp3RX as number, mp3TX as number, BaudRate.BaudRate9600)
 
-        if (!deviceState) {
-            control.inBackground(readSerial);
-        }
-
+        if (!deviceState) 
+            control.inBackground(readSerial)
+        
         deviceState = {
             track: 1,
             folder: 1,
-            playMode: PlayMode.Track,
-            repeat: Mp3Repeat.No,
+            playMode: ePlayMode.Track,
+            repeat: eMp3Repeat.einmal,
             maxTracksInFolder: YX5300.MAX_TRACKS_PER_FOLDER,
             volume: 30,
             previousTrackCompletedResponse: -1,
             lastTrackEventValue: 0,
-            isPlaying: false,
-        };
+            isPlaying: false
+        }
 
-        sendCommand(YX5300.selectDeviceTfCard());
-        control.waitMicros(500 * 1000);
-        sendCommand(YX5300.stop());
-        sendCommand(YX5300.queryStatus());
-        sendCommand(YX5300.unmute());
-        setMp3Volume(30);
+        sendCommand(YX5300.selectDeviceTfCard())
+        control.waitMicros(500 * 1000)
+        sendCommand(YX5300.stop())
+        sendCommand(YX5300.queryStatus())
+        sendCommand(YX5300.unmute())
+        setMp3Volume(30)
     }
 
 
@@ -301,7 +293,7 @@ namespace serial { // serialmp3.ts
         //    connectSerialMp3(DigitalPin.P0, DigitalPin.P1);
         //}
 
-        playMp3TrackFromFolder(track, folder, Mp3Repeat.No);
+        playMp3TrackFromFolder(track, folder, eMp3Repeat.einmal);
         while (deviceState.isPlaying) {
             basic.pause(250);
             sendCommand(YX5300.queryStatus());
@@ -318,7 +310,7 @@ namespace serial { // serialmp3.ts
     //% group="MP3 Commands" subcategory="MP3" color=#000080
     //% block="spiele MP3 Titel %track im Ordner %folder %repeat" weight=48
     //% track.min=1 track.max=255 folder.min=1 folder.max=99
-    export function playMp3TrackFromFolder(track: number, folder: number, repeat: Mp3Repeat): void {
+    export function playMp3TrackFromFolder(track: number, folder: number, repeat: eMp3Repeat): void {
         //if (!deviceState) {
         //    connectSerialMp3(DigitalPin.P0, DigitalPin.P1);
         //}
@@ -328,7 +320,7 @@ namespace serial { // serialmp3.ts
             YX5300.MAX_TRACKS_PER_FOLDER
         );
         deviceState.folder = folder;
-        deviceState.playMode = PlayMode.Track;
+        deviceState.playMode = ePlayMode.Track;
         deviceState.repeat = repeat;
         deviceState.maxTracksInFolder = YX5300.MAX_TRACKS_PER_FOLDER;
         playTrackOnDevice(deviceState);
@@ -339,20 +331,20 @@ namespace serial { // serialmp3.ts
     //% group="MP3 Commands" subcategory="MP3" color=#000080
     //% block="spiele MP3 Ordner %folder %repeat" weight=47
     //% folder.min=1 folder.max=99
-    export function playMp3Folder(folder: number, repeat: Mp3Repeat): void {
+    export function playMp3Folder(folder: number, repeat: eMp3Repeat): void {
         //if (!deviceState) {
         //    connectSerialMp3(DigitalPin.P0, DigitalPin.P1);
         //}
 
         deviceState.track = 1;
         deviceState.folder = folder;
-        deviceState.playMode = PlayMode.Folder;
+        deviceState.playMode = ePlayMode.Folder;
         deviceState.repeat = repeat;
         deviceState.maxTracksInFolder = YX5300.MAX_TRACKS_PER_FOLDER;
         playTrackOnDevice(deviceState);
     }
 
-    function playTrackOnDevice(targetState: DeviceState): void {
+    function playTrackOnDevice(targetState: iDeviceState): void {
         deviceState.previousTrackCompletedResponse = -1;
 
         sendCommand(
@@ -360,8 +352,8 @@ namespace serial { // serialmp3.ts
         );
 
         if (
-            targetState.playMode === PlayMode.Track &&
-            targetState.repeat === Mp3Repeat.Forever
+            targetState.playMode === ePlayMode.Track &&
+            targetState.repeat === eMp3Repeat.dauerhaft
         ) {
             sendCommand(YX5300.enableRepeatModeForCurrentTrack());
         }
@@ -393,50 +385,50 @@ namespace serial { // serialmp3.ts
 
     //% group="MP3 Commands" subcategory="MP3" color=#000080
     //% block="MP3 %command" weight=45
-    export function runMp3Command(command: Mp3Command): void {
+    export function runMp3Command(command: eMp3Command): void {
         //if (!deviceState) {
         //    connectSerialMp3(DigitalPin.P0, DigitalPin.P1);
         //}
 
         switch (command) {
-            case Mp3Command.PLAY_NEXT_TRACK:
+            case eMp3Command.PLAY_NEXT_TRACK:
                 if (deviceState.track < deviceState.maxTracksInFolder) {
                     deviceState.track += 1;
-                    if (deviceState.playMode === PlayMode.Track) {
-                        deviceState.repeat = Mp3Repeat.No;
+                    if (deviceState.playMode === ePlayMode.Track) {
+                        deviceState.repeat = eMp3Repeat.einmal;
                     }
                     playTrackOnDevice(deviceState);
                 }
                 break;
-            case Mp3Command.PLAY_PREVIOUS_TRACK:
+            case eMp3Command.PLAY_PREVIOUS_TRACK:
                 if (deviceState.track > 1) {
                     deviceState.track -= 1;
                 }
-                if (deviceState.playMode === PlayMode.Track) {
-                    deviceState.repeat = Mp3Repeat.No;
+                if (deviceState.playMode === ePlayMode.Track) {
+                    deviceState.repeat = eMp3Repeat.einmal;
                 }
                 playTrackOnDevice(deviceState);
                 break;
-            case Mp3Command.INCREASE_VOLUME:
+            case eMp3Command.INCREASE_VOLUME:
                 setMp3Volume(deviceState.volume + 1);
                 break;
-            case Mp3Command.DECREASE_VOLUME:
+            case eMp3Command.DECREASE_VOLUME:
                 setMp3Volume(deviceState.volume - 1);
                 break;
-            case Mp3Command.PAUSE:
+            case eMp3Command.PAUSE:
                 sendCommand(YX5300.pause());
                 break;
-            case Mp3Command.RESUME:
+            case eMp3Command.RESUME:
                 sendCommand(YX5300.resume());
                 break;
-            case Mp3Command.STOP:
+            case eMp3Command.STOP:
                 deviceState.isPlaying = false;
                 sendCommand(YX5300.stop());
                 break;
-            case Mp3Command.MUTE:
+            case eMp3Command.MUTE:
                 sendCommand(YX5300.mute());
                 break;
-            case Mp3Command.UNMUTE:
+            case eMp3Command.UNMUTE:
                 sendCommand(YX5300.unmute());
                 break;
         }

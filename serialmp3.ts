@@ -98,7 +98,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
 
     //% group="Serial MP3 Player YX5300" subcategory="MP3 Player" color=#000080
     //% block="MP3 %e || Ordner %ordner" weight=40
-    //% ordner.min=1 ordner.max=99 
+    //% ordner.min=1 ordner.max=99 ordner.defl=1
     export function mp3Status(e: eMp3Status, ordner?: number): number {
         switch (e) {
             case eMp3Status.Ordner:
@@ -170,8 +170,8 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
 
 
     //% group="MP3 Kommandos" subcategory="MP3 Player" color=#000080
-    //% block="spiele Ordner %ordner ein Titel %titel %repeat" weight=48
-    //% ordner.min=1 ordner.max=99 titel.min=1 titel.max=255
+    //% block="spiele Ordner %ordner Titel %titel %repeat" weight=48
+    //% ordner.min=1 ordner.max=99 ordner.defl=1 titel.min=1 titel.max=255 titel.defl=1
     export function playMp3TrackFromFolder(ordner: number, titel: number, repeat: eMp3Repeat): void {
         q_deviceState.track = Math.min(Math.max(titel, 1), YX5300.MAX_TRACKS_PER_FOLDER)
         q_deviceState.folder = ordner
@@ -189,7 +189,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
 
     //% group="MP3 Kommandos" subcategory="MP3 Player" color=#000080
     //% block="spiele Ordner %ordner ab Titel %titel" weight=47
-    //% ordner.min=1 ordner.max=99 titel.min=1 titel.max=255
+    //% ordner.min=1 ordner.max=99 ordner.defl=1 titel.min=1 titel.max=255 titel.defl=1
     export function playMp3Folder(ordner: number, titel: number): void {
         q_deviceState.track = Math.min(Math.max(titel, 1), YX5300.MAX_TRACKS_PER_FOLDER)
         q_deviceState.folder = ordner
@@ -259,16 +259,16 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
                 break
             case eMp3Command.RESET:
                 sendCommand(YX5300.reset()) // ergänzt
-                basic.pause(800)//  control.waitMicros(3000000) // 3s
+                basic.pause(800) // control.waitMicros(3000000) // 3s
                 sendCommand(YX5300.selectDeviceTfCard())
-                basic.pause(200)  //control.waitMicros(500 * 1000) // 0,5s
+                basic.pause(200) // control.waitMicros(500 * 1000) // 0,5s
                 break
         }
     }
 
     function sendCommand(command: Buffer): void {
         serial.writeBuffer(command)
-        control.waitMicros(1000 * YX5300.REQUIRED_PAUSE_BETWEEN_COMMANDS_MILLIS)
+        basic.pause(YX5300.REQUIRED_PAUSE_BETWEEN_COMMANDS_MILLIS) // control.waitMicros(1000 * YX5300.REQUIRED_PAUSE_BETWEEN_COMMANDS_MILLIS)
     }
 
 

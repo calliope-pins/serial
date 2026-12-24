@@ -33,6 +33,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
     //% mp3RX.defl=DigitalPin.C16 mp3TX.defl=DigitalPin.C17
     export function connectSerialMp3(mp3RX: DigitalPin, mp3TX: DigitalPin): void {
         serial.redirect(mp3RX as number, mp3TX as number, BaudRate.BaudRate9600)
+        basic.pause(100)
 
         if (!q_deviceState)
             control.inBackground(readSerial)
@@ -46,9 +47,10 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
             volume: 30,
             previousTrackCompletedResponse: -1,
             lastTrackEventValue: 0,
-            isPlaying: false,
+            //isPlaying: false,
 
-            sdCardReady: 0,
+            playStatus: 0, // 0 Stopped, 1 Playing, 2 Paused
+            sdCardReady: 0, // 2 ist SD bereit (1 wäre USB Stick)
 
             // QUERY bedeutet - es kommt eine Response mit dem CommandCode
             QUERY_VOLUME: 0,
@@ -59,10 +61,12 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
 
         }
 
-        sendCommand(YX5300.selectDeviceTfCard())
-        control.waitMicros(500 * 1000)
-        sendCommand(YX5300.stop())
-        sendCommand(YX5300.queryStatus())
+        runMp3Command(eMp3Command.RESET)
+        //sendCommand(YX5300.selectDeviceTfCard())
+        //control.waitMicros(500 * 1000)
+        //sendCommand(YX5300.stop())
+        //sendCommand(YX5300.queryStatus())
+
         sendCommand(YX5300.unmute())
         setMp3Volume(30)
     }
@@ -74,19 +78,20 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
         //% block="Lautstärke"
         Volume,
 
-
+        //% block="SD Karte bereit (=2)"
         sdCardReady,
-
+        //% block="Abspielstatus (=1 Playing)"
+        playStatus,
 
         // QUERY bedeutet - es kommt eine Response mit dem CommandCode
+        //% block="4e Anzahl Titel im Ordner:"
+        qFOLDER_TRACK_COUNT,
         //% block="43 Lautstärke"
         qVOLUME,
         //% block="48 Anzahl Audiodateien auf der SD Karte"
         qTOTAL_TRACK_COUNT,
         //% block="4c globaler FAT-Dateiindex auf der SD Karte"
         qTRACK,
-        //% block="4e Anzahl Titel im Ordner:"
-        qFOLDER_TRACK_COUNT,
         //% block="4f Anzahl Ordner, Unterordner auf der SD Karte"
         qFOLDER_COUNT
     }
@@ -107,6 +112,9 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
                 //const r = q_deviceState ? q_deviceState.sdCardReady : false
                 //return r ? 1 : 0
                 return q_deviceState ? q_deviceState.sdCardReady : 8
+
+            case eMp3Status.playStatus:
+                return q_deviceState ? q_deviceState.playStatus : 0
 
 
             // QUERY bedeutet - es kommt eine Response mit dem CommandCode
@@ -236,7 +244,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
                 sendCommand(YX5300.resume())
                 break
             case eMp3Command.STOP:
-                q_deviceState.isPlaying = false
+                q_deviceState.playStatus = 0 //   q_deviceState.isPlaying = false
                 sendCommand(YX5300.stop())
                 break
             case eMp3Command.MUTE:
@@ -251,7 +259,9 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
                 break
             case eMp3Command.RESET:
                 sendCommand(YX5300.reset()) // ergänzt
-                control.waitMicros(3000000) // 1s
+                basic.pause(800)//  control.waitMicros(3000000) // 3s
+                sendCommand(YX5300.selectDeviceTfCard())
+                basic.pause(200)  //control.waitMicros(500 * 1000) // 0,5s
                 break
         }
     }
@@ -354,7 +364,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
         volume: uint8;
         previousTrackCompletedResponse: int16;
         lastTrackEventValue: uint16;
-        isPlaying: boolean;
+        playStatus: uint8; //  isPlaying: boolean;
 
         sdCardReady: number; //boolean;
 
@@ -439,9 +449,10 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
 
                 // QUERY bedeutet - es kommt eine Response mit dem CommandCode
                 case YX5300.ResponseType.QUERY_STATUS:
-                    // The data high bytes contains the file store (TF is 2).
+                    // The data high bytes contains the file store (TF/SD Karte is 2). 0 kein Medium, 1 USB-Stick, 2 SD/TF Karte, 0x10 Sleep-Modus
                     // The data low byte contains the playback status: stopped=0, playing=1, paused=2.
-                    q_deviceState.isPlaying = (response.payload & 0xFF) == 1
+                    q_deviceState.playStatus = response.payload & 0xFF
+                    //q_deviceState.isPlaying = (response.payload & 0xFF) == 1
                     //handleResponseStatus(response)
                     break
 
@@ -468,21 +479,13 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
             }
         }
     }
-    /*
-    function handleResponseStatus(response: YX5300.Response) {
-        if (!q_deviceState)
-            return
 
-        // The data high bytes contains the file store (TF is 2).
-        // The data low byte contains the playback status: stopped=0, playing=1, paused=2.
-        q_deviceState.isPlaying = (response.payload & 0xFF) == 1
-    }
-    */
+
     function handleResponseTrackNotFound(response: YX5300.Response) { // kommt aus Endlosschleife inBackground readSerial
         if (!q_deviceState)
             return
 
-        q_deviceState.isPlaying = false
+        q_deviceState.playStatus = 0 // q_deviceState.isPlaying = false
 
         if (q_deviceState.track < q_deviceState.maxTracksInFolder)
             q_deviceState.maxTracksInFolder = q_deviceState.track
@@ -505,7 +508,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
             control.raiseEvent(MICROBIT_MAKERBIT_MP3_TRACK_COMPLETED_ID, q_deviceState.track)
 
             q_deviceState.lastTrackEventValue = q_deviceState.track
-            q_deviceState.isPlaying = false
+            q_deviceState.playStatus = 0 // q_deviceState.isPlaying = false
             if (q_deviceState.playMode === ePlayMode.Folder) {
                 q_deviceState.track++                           // hier wird der folgende Titel gestartet
                 playTrackOnDevice(q_deviceState)
@@ -525,7 +528,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
             sendCommand(YX5300.enableRepeatModeForCurrentTrack())
 
         control.raiseEvent(MICROBIT_MAKERBIT_MP3_TRACK_STARTED_ID, q_deviceState.track)
-        q_deviceState.isPlaying = true
+        q_deviceState.playStatus = 1 // q_deviceState.isPlaying = true
         q_deviceState.lastTrackEventValue = q_deviceState.track
     }
 

@@ -29,8 +29,8 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
     //    folder: number
     //}
 
-    const MICROBIT_MAKERBIT_MP3_TRACK_STARTED_ID = 756
-    const MICROBIT_MAKERBIT_MP3_TRACK_COMPLETED_ID = 757
+    //const MICROBIT_MAKERBIT_MP3_TRACK_STARTED_ID = 756
+    //const MICROBIT_MAKERBIT_MP3_TRACK_COMPLETED_ID = 757
 
 
     // ========== group="MP3 beim Start" subcategory="MP3" color=#000080
@@ -60,7 +60,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
             maxTracksInFolder: YX5300.MAX_TRACKS_PER_FOLDER,
             volume: 30,
             previousTrackCompletedResponse: -1,
-            lastTrackEventValue: 0,
+            //lastTrackEventValue: 0,
             //isPlaying: false,
 
             playStatus: 0, // 0 Stopped, 1 Playing, 2 Paused
@@ -129,7 +129,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
             case eMp3Status.Ordner:
                 return q_deviceState ? q_deviceState.folder : 1
             case eMp3Status.Titel:
-                return q_deviceState ? q_deviceState.lastTrackEventValue : 1
+                return q_deviceState ? q_deviceState.track : 1
             case eMp3Status.Volume:
                 return q_deviceState ? q_deviceState.volume : 30
 
@@ -341,38 +341,38 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
         onMp3TrackCompletedEventHandler = cb
     }
 
-/* 
-
-    // group="MP3 Ereignisse" subcategory="MP3 Player" color=#000080
-    // block="wenn MP3 Titel beginnt" weight=2
-    export function onMp3TrackStarted(handler: () => void) {
-        control.onEvent(
-            MICROBIT_MAKERBIT_MP3_TRACK_STARTED_ID,
-            EventBusValue.MICROBIT_EVT_ANY,
-            () => {
-                const value = control.eventValue()
-                basic.pause(10) // defer call so that the 2nd track completion event can be processed before
-                q_deviceState.lastTrackEventValue = value
-                handler()
-            }
-        )
-    }
-
-    // group="MP3 Ereignisse" subcategory="MP3 Player" color=#000080
-    // block="wenn MP3 Titel endet" weight=1
-    export function onMp3TrackCompleted(handler: () => void) {
-        control.onEvent(
-            MICROBIT_MAKERBIT_MP3_TRACK_COMPLETED_ID,
-            EventBusValue.MICROBIT_EVT_ANY,
-            () => {
-                const value = control.eventValue()
-                basic.pause(10) // defer call so that the 2nd track completion event can be processed before
-                q_deviceState.lastTrackEventValue = value
-                handler()
-            }
-        )
-    }
- */
+    /* 
+    
+        // group="MP3 Ereignisse" subcategory="MP3 Player" color=#000080
+        // block="wenn MP3 Titel beginnt" weight=2
+        export function onMp3TrackStarted(handler: () => void) {
+            control.onEvent(
+                MICROBIT_MAKERBIT_MP3_TRACK_STARTED_ID,
+                EventBusValue.MICROBIT_EVT_ANY,
+                () => {
+                    const value = control.eventValue()
+                    basic.pause(10) // defer call so that the 2nd track completion event can be processed before
+                    q_deviceState.lastTrackEventValue = value
+                    handler()
+                }
+            )
+        }
+    
+        // group="MP3 Ereignisse" subcategory="MP3 Player" color=#000080
+        // block="wenn MP3 Titel endet" weight=1
+        export function onMp3TrackCompleted(handler: () => void) {
+            control.onEvent(
+                MICROBIT_MAKERBIT_MP3_TRACK_COMPLETED_ID,
+                EventBusValue.MICROBIT_EVT_ANY,
+                () => {
+                    const value = control.eventValue()
+                    basic.pause(10) // defer call so that the 2nd track completion event can be processed before
+                    q_deviceState.lastTrackEventValue = value
+                    handler()
+                }
+            )
+        }
+     */
 
 
 
@@ -425,7 +425,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
         maxTracksInFolder: uint8;
         volume: uint8;
         previousTrackCompletedResponse: int16;
-        lastTrackEventValue: uint16;
+        //lastTrackEventValue: uint16;
         playStatus: uint8; //  isPlaying: boolean;
 
         sdCardReady: number; //boolean;
@@ -438,90 +438,88 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
     }
 
 
-  /*   let rxQueue: number[] = []
-
-    function nextByte(): number {
-        while (rxQueue.length == 0) {
-            const buf: Buffer = serial.readBuffer(0)// Buffer.create(0) //
-            if (buf && buf.length > 0) {
-                for (let i = 0; i < buf.length; i++) {
-                    rxQueue.push(buf[i])//(0) //
-                }
-                basic.pause(50)
-            }
-            else
-                basic.pause(50)
-        }
-        return rxQueue.shift()
-    }
-
-    function readUntilResponseStart(): void {
-        let startFound = false
-        while (true) {
-            const c = nextByte()
-            if (c === YX5300.ResponseType.RESPONSE_START_BYTE)
-                startFound = true
-            else if (startFound && c === YX5300.ResponseType.RESPONSE_VER_BYTE)
-                return
-            else
-                startFound = false
-        }
-    } */
+    /*   let rxQueue: number[] = []
+  
+      function nextByte(): number {
+          while (rxQueue.length == 0) {
+              const buf: Buffer = serial.readBuffer(0)// Buffer.create(0) //
+              if (buf && buf.length > 0) {
+                  for (let i = 0; i < buf.length; i++) {
+                      rxQueue.push(buf[i])//(0) //
+                  }
+                  basic.pause(50)
+              }
+              else
+                  basic.pause(50)
+          }
+          return rxQueue.shift()
+      }
+  
+      function readUntilResponseStart(): void {
+          let startFound = false
+          while (true) {
+              const c = nextByte()
+              if (c === YX5300.ResponseType.RESPONSE_START_BYTE)
+                  startFound = true
+              else if (startFound && c === YX5300.ResponseType.RESPONSE_VER_BYTE)
+                  return
+              else
+                  startFound = false
+          }
+      } */
 
     function readSerial2() {
         // 1. Blockierend auf genau 1 Byte warten (verhindert auch gleich den CPU-Absturz!)
-        let start = serial.readBuffer(1)
+        const start_buffer = serial.readBuffer(1)
 
         // 2. Prüfen, ob es das Start-Byte 0x7E (126) vom YX5300 ist
-        if (start.length > 0 && start[0] == 0x7E) {
+        if (start_buffer.length > 0 && start_buffer[0] == 0x7E) {
             // 3. Die restlichen 9 Bytes des Pakets abholen
-            let rest = serial.readBuffer(9)
+            const rest_buffer = serial.readBuffer(9)
 
             // 4. Prüfen, ob das End-Byte (Index 8 im Rest = 10. Byte) 0xEF (239) ist
-            if (rest.length == 9 && rest[8] == 0xEF) {
-                let kommando = rest[2] // Das eigentliche Command-Byte (z. B. 0x3D = Track beendet)
-                let datenHigh = rest[4]
-                let datenLow = rest[5]
+            if (rest_buffer.length == 9 && rest_buffer[8] == 0xEF) {
+                const kommando: YX5300.ResponseType = rest_buffer[2] // Das eigentliche Command-Byte (z. B. 0x3D = Track beendet)
+                const datenHigh = rest_buffer[4]
+                const datenLow = rest_buffer[5]
 
                 // Hier das gültige Paket verarbeiten oder in deine Queue (Array) pushen!
                 handleResponse2(kommando, datenHigh, datenLow)
             }
         }
-
-
     }
 
 
-  /*   // Endlosschleife inBackground
-    function readSerial() {
-        serial.setRxBufferSize(32)
-
-        const buffer = Buffer.create(10) //: Buffer = pins.createBuffer(10)
-        buffer[0] = YX5300.ResponseType.RESPONSE_START_BYTE
-        buffer[1] = YX5300.ResponseType.RESPONSE_VER_BYTE
-
-        //readUntilResponseStart()
-
-        while (true) {
-            readUntilResponseStart()
-
-            for (let offset = 2; offset < 10; offset++) {
-                const c: number = nextByte() //0// 
-
-                //if (c == YX5300.ResponseType.RESPONSE_START_BYTE) {
-                //    // Vorheriges Paket war unvollständig! Neu synchronisieren:
-                //    offset = 0 // danach prüft nextByte() auf RESPONSE_VER_BYTE
-                //    break
-                //}
-                if (c !== undefined)
-                    buffer[offset] = c
-
-                //buffer[offset] = nextByte()
-            }
-
-            handleResponse(YX5300.decodeResponseBuffer(buffer))
-        }
-    } */
+    /*   // Endlosschleife inBackground
+      function readSerial() {
+          serial.setRxBufferSize(32)
+  
+          const buffer = Buffer.create(10) //: Buffer = pins.createBuffer(10)
+          buffer[0] = YX5300.ResponseType.RESPONSE_START_BYTE
+          buffer[1] = YX5300.ResponseType.RESPONSE_VER_BYTE
+  
+          //readUntilResponseStart()
+  
+          while (true) {
+              readUntilResponseStart()
+  
+              for (let offset = 2; offset < 10; offset++) {
+                  const c: number = nextByte() //0// 
+  
+                  //if (c == YX5300.ResponseType.RESPONSE_START_BYTE) {
+                  //    // Vorheriges Paket war unvollständig! Neu synchronisieren:
+                  //    offset = 0 // danach prüft nextByte() auf RESPONSE_VER_BYTE
+                  //    break
+                  //}
+                  if (c !== undefined)
+                      buffer[offset] = c
+  
+                  //buffer[offset] = nextByte()
+              }
+  
+              handleResponse(YX5300.decodeResponseBuffer(buffer))
+          }
+      } */
 
     function handleResponse2(kommando: YX5300.ResponseType, datenHigh: number, datenLow: number) {
         // let kommando = rest[2] // Das eigentliche Command-Byte (z. B. 0x3D = Track beendet)
@@ -545,7 +543,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
             case YX5300.ResponseType.QUERY_STATUS:
                 // The data high bytes contains the file store (TF/SD Karte is 2). 0 kein Medium, 1 USB-Stick, 2 SD/TF Karte, 0x10 Sleep-Modus
                 // The data low byte contains the playback status: stopped=0, playing=1, paused=2.
-                q_deviceState.playStatus =datenLow // response.payload & 0xFF
+                q_deviceState.playStatus = datenLow // response.payload & 0xFF
                 //q_deviceState.isPlaying = (response.payload & 0xFF) == 1
                 //handleResponseStatus(response)
                 break
@@ -555,17 +553,17 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
                 break
 
             case YX5300.ResponseType.QUERY_TOTAL_TRACK_COUNT:
-                q_deviceState.QUERY_TOTAL_TRACK_COUNT =payload // response.payload
+                q_deviceState.QUERY_TOTAL_TRACK_COUNT = payload // response.payload
                 break
             case YX5300.ResponseType.QUERY_TRACK:
-                q_deviceState.QUERY_TRACK =payload // response.payload
+                q_deviceState.QUERY_TRACK = payload // response.payload
                 break
             case YX5300.ResponseType.QUERY_FOLDER_TRACK_COUNT:
-                q_deviceState.QUERY_FOLDER_TRACK_COUNT =payload // response.payload
+                q_deviceState.QUERY_FOLDER_TRACK_COUNT = payload // response.payload
                 break
 
             case YX5300.ResponseType.QUERY_FOLDER_COUNT:
-                q_deviceState.QUERY_FOLDER_COUNT =payload // response.payload
+                q_deviceState.QUERY_FOLDER_COUNT = payload // response.payload
                 break
         }
 
@@ -655,7 +653,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
 
             //control.raiseEvent(MICROBIT_MAKERBIT_MP3_TRACK_COMPLETED_ID, q_deviceState.track)
 
-            q_deviceState.lastTrackEventValue = q_deviceState.track
+            //q_deviceState.lastTrackEventValue = q_deviceState.track
             q_deviceState.playStatus = 0 // q_deviceState.isPlaying = false
 
             if (q_deviceState.repeatMode === eMp3Repeat.folder) {
@@ -700,7 +698,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
 
         //control.raiseEvent(MICROBIT_MAKERBIT_MP3_TRACK_STARTED_ID, q_deviceState.track)
         q_deviceState.playStatus = 1 // q_deviceState.isPlaying = true
-        q_deviceState.lastTrackEventValue = q_deviceState.track
+        //q_deviceState.lastTrackEventValue = q_deviceState.track
     }
 
 
@@ -712,10 +710,10 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
     // ==========  YX5300 asynchronous serial port control commands
 
     export namespace YX5300 {
-        export interface Response {
-            type: ResponseType
-            payload?: number
-        }
+        //export interface Response {
+        //    type: ResponseType
+        //    payload?: number
+        //}
 
         export const REQUIRED_PAUSE_BETWEEN_COMMANDS_MILLIS = 300
         export const MAX_TRACKS_PER_FOLDER = 255
@@ -901,7 +899,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
             return composeSerialCommand(CommandCode.MUTE, 0x00, 0x00)
         }
 
-        export function decodeResponseBuffer(response: Buffer): Response {
+        /* export function decodeResponseBuffer(response: Buffer): Response {
             if (response.length != 10)
                 return { type: ResponseType.RESPONSE_INVALID }
 
@@ -919,7 +917,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
             const payload = (response[5] << 8) | response[6]
 
             return { type: type, payload: payload }
-        }
+        } */
         /*
 Byte-Index	Bedeutung	Wert (Hex)	Erklärung
 0	Start-Byte	0x7E	Paketbeginn

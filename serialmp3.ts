@@ -22,6 +22,12 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
     */
     let q_deviceState: iDeviceState = undefined
 
+    let q_playlist: i_playlist[]
+    interface i_playlist {
+        track: number
+        folder: number
+    }
+
     const MICROBIT_MAKERBIT_MP3_TRACK_STARTED_ID = 756
     const MICROBIT_MAKERBIT_MP3_TRACK_COMPLETED_ID = 757
 
@@ -35,14 +41,18 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
         serial.redirect(mp3RX as number, mp3TX as number, BaudRate.BaudRate9600)
         basic.pause(100)
 
+        if (!q_playlist)
+            q_playlist = []
+
         if (!q_deviceState)
             control.inBackground(readSerial)
 
         q_deviceState = {
             track: 1,
             folder: 1,
-            playMode: ePlayMode.Track,
-            repeat: eMp3Repeat.einmal,
+            repeatMode: eMp3Repeat.einmal,
+            //playMode: ePlayMode.Track,
+            //repeat: eMp3Repeat.einmal,
             maxTracksInFolder: YX5300.MAX_TRACKS_PER_FOLDER,
             volume: 30,
             previousTrackCompletedResponse: -1,
@@ -58,8 +68,8 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
             QUERY_TRACK: 0,
             QUERY_FOLDER_TRACK_COUNT: 0,
             QUERY_FOLDER_COUNT: 0
-
         }
+
 
         runMp3Command(eMp3Command.RESET)
         //sendCommand(YX5300.selectDeviceTfCard())
@@ -168,17 +178,27 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
 
 
 
+    export const enum eMp3Repeat {
+        einmal = 0,
+        wiederholen = 1,
+        // block="warte bis Titelende"
+        folder = 2,
+        playlist = 4
+    }
+
 
     //% group="MP3 Kommandos" subcategory="MP3 Player" color=#000080
-    //% block="spiele Ordner %ordner Titel %titel %repeat" weight=48
+    //% block="spiele Ordner %ordner Titel %titel || %repeat" weight=48
     //% ordner.min=1 ordner.max=99 ordner.defl=1 titel.min=1 titel.max=255 titel.defl=1
-    export function playMp3TrackFromFolder(ordner: number, titel: number, repeat: eMp3Repeat): void {
+    //% repeat.defl=eMp3Repeat.einmal
+    export function playMp3TrackFromFolder(ordner: number, titel: number, repeat = eMp3Repeat.einmal): void {
         q_deviceState.track = Math.min(Math.max(titel, 1), YX5300.MAX_TRACKS_PER_FOLDER)
         q_deviceState.folder = ordner
-        q_deviceState.playMode = (titel == 0) ? ePlayMode.Folder : ePlayMode.Track // ePlayMode.Track
-        q_deviceState.repeat = repeat & 0x01
+        q_deviceState.repeatMode = repeat
+        //q_deviceState.playMode = (titel == 0) ? ePlayMode.Folder : ePlayMode.Track // ePlayMode.Track
+        //q_deviceState.repeat = repeat & 0x01
         q_deviceState.maxTracksInFolder = YX5300.MAX_TRACKS_PER_FOLDER
-        playTrackOnDevice(q_deviceState)
+        playTrackOnDevice()//q_deviceState
         //if (repeat == eMp3Repeat.wait)
         //    while (q_deviceState.isPlaying) {
         //        basic.pause(250)
@@ -190,14 +210,14 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
     //% group="MP3 Kommandos" subcategory="MP3 Player" color=#000080
     //% block="spiele Ordner %ordner ab Titel %titel" weight=47
     //% ordner.min=1 ordner.max=99 ordner.defl=1 titel.min=1 titel.max=255 titel.defl=1
-    export function playMp3Folder(ordner: number, titel: number): void {
+    /* export function playMp3Folder(ordner: number, titel: number): void {
         q_deviceState.track = Math.min(Math.max(titel, 1), YX5300.MAX_TRACKS_PER_FOLDER)
         q_deviceState.folder = ordner
         q_deviceState.playMode = ePlayMode.Folder
         q_deviceState.repeat = eMp3Repeat.einmal //repeat & 0x01
         q_deviceState.maxTracksInFolder = YX5300.MAX_TRACKS_PER_FOLDER
-        playTrackOnDevice(q_deviceState)
-    }
+        playTrackOnDevice()//q_deviceState
+    } */
 
 
     //% group="MP3 Kommandos" subcategory="MP3 Player" color=#000080
@@ -219,17 +239,17 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
             case eMp3Command.PLAY_NEXT_TRACK:
                 if (q_deviceState.track < q_deviceState.maxTracksInFolder) {
                     q_deviceState.track += 1
-                    if (q_deviceState.playMode === ePlayMode.Track)
-                        q_deviceState.repeat = eMp3Repeat.einmal
-                    playTrackOnDevice(q_deviceState)
+                    //if (q_deviceState.playMode === ePlayMode.Track)
+                    //    q_deviceState.repeat = eMp3Repeat.einmal
+                    playTrackOnDevice()//q_deviceState
                 }
                 break
             case eMp3Command.PLAY_PREVIOUS_TRACK:
                 if (q_deviceState.track > 1)
                     q_deviceState.track -= 1
-                if (q_deviceState.playMode === ePlayMode.Track)
-                    q_deviceState.repeat = eMp3Repeat.einmal
-                playTrackOnDevice(q_deviceState)
+                //if (q_deviceState.playMode === ePlayMode.Track)
+                //    q_deviceState.repeat = eMp3Repeat.einmal
+                playTrackOnDevice() //q_deviceState
                 break
             case eMp3Command.INCREASE_VOLUME:
                 setMp3Volume(q_deviceState.volume + 1)
@@ -310,13 +330,6 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
 
     // ========== ENUMs
 
-    export const enum eMp3Repeat {
-        einmal = 0,
-        dauerhaft = 1,
-        // block="warte bis Titelende"
-        //wait = 2
-    }
-
     export const enum eMp3Command {
         //% block="spiele nächsten Titel"
         PLAY_NEXT_TRACK,
@@ -346,10 +359,10 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
         //QUERY_FOLDER_COUNT
     }
 
-    const enum ePlayMode {
-        Track = 0,
-        Folder = 1,
-    }
+    //const enum ePlayMode {
+    //    Track = 0,
+    //    Folder = 1,
+    //}
 
 
 
@@ -358,8 +371,9 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
     interface iDeviceState {
         track: uint16;
         folder: uint8;
-        playMode: ePlayMode;
-        repeat: eMp3Repeat;
+        repeatMode: eMp3Repeat,
+        //playMode: ePlayMode;
+        //repeat: eMp3Repeat;
         maxTracksInFolder: uint8;
         volume: uint8;
         previousTrackCompletedResponse: int16;
@@ -490,42 +504,62 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
         if (q_deviceState.track < q_deviceState.maxTracksInFolder)
             q_deviceState.maxTracksInFolder = q_deviceState.track
 
-        if (q_deviceState.track > 1 && q_deviceState.playMode === ePlayMode.Folder && q_deviceState.repeat === eMp3Repeat.dauerhaft) {
+        if (q_deviceState.repeatMode === eMp3Repeat.wiederholen) {
             q_deviceState.track = 1
-            playTrackOnDevice(q_deviceState)
+            playTrackOnDevice()
         }
+
+        //if (q_deviceState.track > 1 && q_deviceState.playMode === ePlayMode.Folder && q_deviceState.repeat === eMp3Repeat.wiederholen) {
+        //    q_deviceState.track = 1
+        //    playTrackOnDevice() //q_deviceState
+        //}
     }
 
     function handleResponseTrackCompleted(response: YX5300.Response) { // kommt aus Endlosschleife inBackground readSerial
-        if (!q_deviceState)
-            return
+        //if (!q_deviceState)
+        //    return
 
         // At end of playback we receive up to two TRACK_COMPLETED events.
         // We use the 1st TRACK_COMPLETED event to notify playback as complete
         // or to advance folder play. A following 2nd event with same playload is ignored.
-        if (q_deviceState.previousTrackCompletedResponse !== response.payload) {
+        if (q_deviceState && q_deviceState.previousTrackCompletedResponse !== response.payload) {
 
             control.raiseEvent(MICROBIT_MAKERBIT_MP3_TRACK_COMPLETED_ID, q_deviceState.track)
 
             q_deviceState.lastTrackEventValue = q_deviceState.track
             q_deviceState.playStatus = 0 // q_deviceState.isPlaying = false
-            if (q_deviceState.playMode === ePlayMode.Folder) {
+
+            if (q_deviceState.repeatMode === eMp3Repeat.folder) {
                 q_deviceState.track++                           // hier wird der folgende Titel gestartet
-                playTrackOnDevice(q_deviceState)
+                playTrackOnDevice()
             }
+
+            //if (q_deviceState.playMode === ePlayMode.Folder) {
+            //    q_deviceState.track++                           // hier wird der folgende Titel gestartet
+            //    playTrackOnDevice() // q_deviceState
+            //}
 
             q_deviceState.previousTrackCompletedResponse = response.payload
         }
     }
 
 
-    function playTrackOnDevice(targetState: iDeviceState): void {
+    function playTrackOnDevice(): void { //targetState: iDeviceState
         q_deviceState.previousTrackCompletedResponse = -1
 
-        sendCommand(YX5300.playTrackFromFolder(targetState.track, targetState.folder))
+        //sendCommand(YX5300.playTrackFromFolder(targetState.track, targetState.folder))
 
-        if (targetState.playMode === ePlayMode.Track && targetState.repeat === eMp3Repeat.dauerhaft)
+        //if (targetState.playMode === ePlayMode.Track && targetState.repeat === eMp3Repeat.dauerhaft)
+        //    sendCommand(YX5300.enableRepeatModeForCurrentTrack())
+
+        sendCommand(YX5300.playTrackFromFolder(q_deviceState.track, q_deviceState.folder))
+
+        if (q_deviceState.repeatMode === eMp3Repeat.wiederholen)
             sendCommand(YX5300.enableRepeatModeForCurrentTrack())
+
+        //if (q_deviceState.playMode === ePlayMode.Track && q_deviceState.repeat === eMp3Repeat.wiederholen)
+        //    sendCommand(YX5300.enableRepeatModeForCurrentTrack())
+
 
         control.raiseEvent(MICROBIT_MAKERBIT_MP3_TRACK_STARTED_ID, q_deviceState.track)
         q_deviceState.playStatus = 1 // q_deviceState.isPlaying = true

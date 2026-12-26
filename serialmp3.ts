@@ -719,8 +719,8 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
         export const MAX_TRACKS_PER_FOLDER = 255
 
         const enum CommandCode {
-            PLAY_NEXT_TRACK = 0x01, // 0x01 bis 0x19: Reine Steuerbefehle (Play, Pause, Lautstärke, Ordner wählen usw.).
-            PLAY_PREV_TRACK = 0x02,
+            //PLAY_NEXT_TRACK = 0x01, // 0x01 bis 0x19: Reine Steuerbefehle (Play, Pause, Lautstärke, Ordner wählen usw.).
+            //PLAY_PREV_TRACK = 0x02,
             PLAY_TRACK = 0x03,
             INCREASE_VOLUME = 0x04,
             DECREASE_VOLUME = 0x05,
@@ -792,13 +792,13 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
             return commandBuffer
         }
 
-        export function next(): Buffer {
-            return composeSerialCommand(CommandCode.PLAY_NEXT_TRACK, 0x00, 0x00)
-        }
+        //export function next(): Buffer {
+        //    return composeSerialCommand(CommandCode.PLAY_NEXT_TRACK, 0x00, 0x00)
+        //}
 
-        export function previous(): Buffer {
-            return composeSerialCommand(CommandCode.PLAY_PREV_TRACK, 0x00, 0x00)
-        }
+        //export function previous(): Buffer {
+        //    return composeSerialCommand(CommandCode.PLAY_PREV_TRACK, 0x00, 0x00)
+        //}
 
         export function playTrack(track: number): Buffer {
             return composeSerialCommand(CommandCode.PLAY_TRACK, 0x00, track)

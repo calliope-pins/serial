@@ -20,9 +20,9 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
 • Dateisystem: FAT16 oder FAT32 (Micro-SD bis 32 GB), Ordner zweistellig (01 bis 99), Dateien dreistellig beginnend (001...mp3 bis 255...mp3). [1] (https://wolles-elektronikkiste.de/en/mp3-player-yx5300), [2] (https://geekmatic.in.ua/pdf/Catalex_MP3_board.pdf), [3] (https://envistiamall.com/es/blogs/learn/yx5300-uart-ttl-serial-control-mp3-music-player-module-user-guide), [4] (https://forum.arduino.cc/t/serial-mp3-player-yx5300/1019813)
 
     */
-    let q_deviceState: iDeviceState = undefined
+    let q_deviceState: iDeviceState //= undefined
 
-    let q_playlist: number[][] //= []
+    let q_playlist2: number[] = null // [0, 0, 0, 0, 0, 0, 0, 0]
     let q_playlist_index: number
     //interface i_playlist {
     //    track: number
@@ -43,8 +43,8 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
         serial.setRxBufferSize(32)
         basic.pause(100)
 
-        if (!q_playlist)
-            q_playlist = []
+        if (!q_playlist2)
+            q_playlist2 = [0, 0, 0, 0, 0, 0, 0, 0]
 
         if (!q_deviceState) {
             basic.forever(readSerial2)
@@ -210,8 +210,10 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
         q_deviceState.repeatMode = repeat
         if (repeat === eMp3Repeat.playlist) {
             q_playlist_index = 0
-            q_deviceState.folder = q_playlist[q_playlist_index][0]  //  0 Ordner
-            q_deviceState.track = q_playlist[q_playlist_index][1]   // 1 Track
+            q_deviceState.folder = Math.idiv(q_playlist2[q_playlist_index], 1000)   // 0 xx___ Ordner bis 99
+            q_deviceState.track = q_playlist2[q_playlist_index] % 1000              // 1 __xxx Track bis 255
+            //basic.showNumber(65255 % 1000)
+            //basic.showNumber(Math.idiv(65255, 1000))
         } else {
             q_deviceState.folder = ordner
             q_deviceState.track = Math.min(Math.max(titel, 1), YX5300.MAX_TRACKS_PER_FOLDER)
@@ -306,16 +308,18 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
     // ========== 
 
     //% group="MP3 Kommandos" subcategory="MP3 Player" color=#000080
-    //% block="Playlist + Ordner %ordner Titel %titel" weight=3
+    //% block="Playlist %index Ordner %ordner Titel %titel" weight=3
+    //% index.min=0 index.max=7 index.defl=0
     //% ordner.min=1 ordner.max=99 ordner.defl=1 titel.min=1 titel.max=255 titel.defl=1
-    export function setPlaylist(ordner: number, titel: number) {
-        q_playlist.push([ordner, titel])
+    export function setPlaylist(index: number, ordner: number, titel: number) {
+        if (index >= 0 && index <= 7 && index < q_playlist2.length)
+            q_playlist2[index] = ordner * 1000 + titel
     }
 
     //% group="MP3 Kommandos" subcategory="MP3 Player" color=#000080
     //% block="Playlist[]" weight=2
     export function getPlaylist() {
-        return q_playlist
+        return q_playlist2
     }
 
 
@@ -332,6 +336,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
         onMp3TrackStartedEventHandler = cb
     }
 
+
     let onMp3TrackCompletedEventHandler: (ordner: number, titel: number) => void
 
     //% group="MP3 Ereignisse" subcategory="MP3 Player" color=#000080
@@ -339,6 +344,32 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
     //% draggableParameters=reporter
     export function onMp3TrackCompletedEvent(cb: (ordner: number, titel: number) => void) {
         onMp3TrackCompletedEventHandler = cb
+    }
+
+
+    let onMp3DisplayEventHandler: (zeile: number, von: number, bis: number, text: string) => void
+
+    //% group="MP3 Ereignisse" subcategory="MP3 Player" color=#000080
+    //% block="Display" weight=4
+    //% draggableParameters=reporter
+    export function onMp3DisplayEvent(cb: (zeile: number, von: number, bis: number, text: string) => void) {
+        onMp3DisplayEventHandler = cb
+    }
+
+
+    //% group="MP3 Ereignisse" subcategory="MP3 Player" color=#000080
+    //% block="Display Playlist" weight=3
+    export function display_playlist() {
+        if (onMp3DisplayEventHandler) {
+
+            for (let Index = 0; Index < q_playlist2.length; Index++) {
+                onMp3DisplayEventHandler(Index, 0, 1, Index.toString())
+                onMp3DisplayEventHandler(Index, 3, 7, q_playlist2[Index].toString())
+
+                //i2c.oled_write_text(Index, 0, 1, Index, i2c.oled_align.right)
+                //i2c.oled_write_text(Index, 3, 7, serial.getPlaylist()[Index], i2c.oled_align.right)
+            }
+        }
     }
 
     /* 
@@ -659,10 +690,12 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
             if (q_deviceState.repeatMode === eMp3Repeat.folder) {
                 q_deviceState.track++                           // hier wird der folgende Titel gestartet
                 playTrackOnDevice()
-            } else if (q_deviceState.repeatMode === eMp3Repeat.playlist && q_playlist.length > ++q_playlist_index) {
+            } else if (q_deviceState.repeatMode === eMp3Repeat.playlist && q_playlist2.length > ++q_playlist_index) {
                 //q_playlist_index++
-                q_deviceState.folder = q_playlist[q_playlist_index][0]  //  0 Ordner
-                q_deviceState.track = q_playlist[q_playlist_index][1]   // 1 Track
+                //q_deviceState.folder = q_playlist[q_playlist_index][0]  //  0 Ordner
+                //q_deviceState.track = q_playlist[q_playlist_index][1]   // 1 Track
+                q_deviceState.folder = Math.idiv(q_playlist2[q_playlist_index], 1000)   // 0 xx___ Ordner bis 99
+                q_deviceState.track = q_playlist2[q_playlist_index] % 1000              // 1 __xxx Track bis 255
                 playTrackOnDevice()
             }
 

@@ -20,18 +20,35 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
 • Dateisystem: FAT16 oder FAT32 (Micro-SD bis 32 GB), Ordner zweistellig (01 bis 99), Dateien dreistellig beginnend (001...mp3 bis 255...mp3). [1] (https://wolles-elektronikkiste.de/en/mp3-player-yx5300), [2] (https://geekmatic.in.ua/pdf/Catalex_MP3_board.pdf), [3] (https://envistiamall.com/es/blogs/learn/yx5300-uart-ttl-serial-control-mp3-music-player-module-user-guide), [4] (https://forum.arduino.cc/t/serial-mp3-player-yx5300/1019813)
 
     */
-    let q_deviceState: iDeviceState //= undefined
+    //let q_deviceState: iDeviceState = undefined
 
     let q_playlist2: number[] = null // [0, 0, 0, 0, 0, 0, 0, 0]
     let q_playlist_index: number
-    //interface i_playlist {
-    //    track: number
-    //    folder: number
-    //}
+    let q_edit_index: number
 
     //const MICROBIT_MAKERBIT_MP3_TRACK_STARTED_ID = 756
     //const MICROBIT_MAKERBIT_MP3_TRACK_COMPLETED_ID = 757
 
+    let q_track = 1
+    let q_folder = 1
+    let q_repeatMode = eMp3Repeat.einmal
+    //playMode= ePlayMode.Track,
+    //repeat= eMp3Repeat.einmal,
+    let q_maxTracksInFolder = YX5300.MAX_TRACKS_PER_FOLDER
+    let q_volume = 30
+    let q_previousTrackCompletedResponse = -1
+    //lastTrackEventValue= 0,
+    //isPlaying= false,
+
+    let q_playStatus = 0 // 0 Stopped, 1 Playing, 2 Paused
+    let q_sdCardReady = 0 // 2 ist SD bereit (1 wäre USB Stick)
+
+    // QUERY bedeutet - es kommt eine Response mit dem CommandCode
+    let q_QUERY_VOLUME = 0
+    let q_QUERY_TOTAL_TRACK_COUNT = 0
+    let q_QUERY_TRACK = 0
+    let q_QUERY_FOLDER_TRACK_COUNT = 0
+    let q_QUERY_FOLDER_COUNT = 0
 
     // ========== group="MP3 beim Start" subcategory="MP3" color=#000080
 
@@ -43,15 +60,19 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
         serial.setRxBufferSize(32)
         basic.pause(100)
 
-        if (!q_playlist2)
+        q_playlist_index = 0
+        q_edit_index = 0
+        if (!q_playlist2) {
             q_playlist2 = [0, 0, 0, 0, 0, 0, 0, 0]
-
-        if (!q_deviceState) {
-            basic.forever(readSerial2)
-            //control.inBackground(readSerial)
+            control.inBackground(readSerial2)  //basic.forever(readSerial2) //
         }
 
-        q_deviceState = {
+        //if (!q_deviceState) {
+        //    basic.forever(readSerial2)
+        //    //control.inBackground(readSerial)
+        //}
+
+        /* q_deviceState = {
             track: 1,
             folder: 1,
             repeatMode: eMp3Repeat.einmal,
@@ -72,7 +93,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
             QUERY_TRACK: 0,
             QUERY_FOLDER_TRACK_COUNT: 0,
             QUERY_FOLDER_COUNT: 0
-        }
+        } */
 
 
         runMp3Command(eMp3Command.RESET)
@@ -92,7 +113,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
         if (volume < 0 || volume > 30)
             return
 
-        q_deviceState.volume = volume
+        q_volume = volume
         sendCommand(YX5300.setVolume(volume))
     }
 
@@ -127,48 +148,48 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
     export function mp3Status(e: eMp3Status, ordner?: number): number {
         switch (e) {
             case eMp3Status.Ordner:
-                return q_deviceState ? q_deviceState.folder : 1
+                return q_folder
             case eMp3Status.Titel:
-                return q_deviceState ? q_deviceState.track : 1
+                return q_track
             case eMp3Status.Volume:
-                return q_deviceState ? q_deviceState.volume : 30
+                return q_volume
 
             case eMp3Status.sdCardReady:
                 //const r = q_deviceState ? q_deviceState.sdCardReady : false
                 //return r ? 1 : 0
-                return q_deviceState ? q_deviceState.sdCardReady : 8
+                return q_sdCardReady
 
             case eMp3Status.playStatus:
-                return q_deviceState ? q_deviceState.playStatus : 0
+                return q_playStatus
 
 
             // QUERY bedeutet - es kommt eine Response mit dem CommandCode
             case eMp3Status.qVOLUME:
                 sendCommand(YX5300.queryVolume())
                 basic.pause(100)
-                return q_deviceState ? q_deviceState.QUERY_VOLUME : 0
+                return q_QUERY_VOLUME
 
             case eMp3Status.qTOTAL_TRACK_COUNT:
                 sendCommand(YX5300.queryTotalTrackCount())
                 basic.pause(100)
-                return q_deviceState ? q_deviceState.QUERY_TOTAL_TRACK_COUNT : 0
+                return q_QUERY_TOTAL_TRACK_COUNT
 
             case eMp3Status.qTRACK:
                 sendCommand(YX5300.queryTrack())
                 basic.pause(100)
-                return q_deviceState ? q_deviceState.QUERY_TRACK : 0
+                return q_QUERY_TRACK
 
             case eMp3Status.qFOLDER_TRACK_COUNT:
                 if (ordner === undefined)
-                    ordner = q_deviceState.folder
+                    ordner = q_folder
                 sendCommand(YX5300.queryFolderTrackCount(ordner))
                 basic.pause(100)
-                return q_deviceState ? q_deviceState.QUERY_FOLDER_TRACK_COUNT : 0
+                return q_QUERY_FOLDER_TRACK_COUNT
 
             case eMp3Status.qFOLDER_COUNT:
                 sendCommand(YX5300.queryFolderCount())
                 basic.pause(100)
-                return q_deviceState ? q_deviceState.QUERY_FOLDER_COUNT : 0
+                return q_QUERY_FOLDER_COUNT
 
             default:
                 return 0
@@ -207,21 +228,21 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
     //% ordner.min=1 ordner.max=99 ordner.defl=1 titel.min=1 titel.max=255 titel.defl=1
     //% repeat.defl=eMp3Repeat.einmal
     export function playMp3TrackFromFolder(ordner: number, titel: number, repeat = eMp3Repeat.einmal): void {
-        q_deviceState.repeatMode = repeat
+        q_repeatMode = repeat
         if (repeat === eMp3Repeat.playlist) {
             q_playlist_index = 0
-            q_deviceState.folder = Math.idiv(q_playlist2[q_playlist_index], 1000)   // 0 xx___ Ordner bis 99
-            q_deviceState.track = q_playlist2[q_playlist_index] % 1000              // 1 __xxx Track bis 255
+            q_folder = Math.idiv(q_playlist2[q_playlist_index], 1000)   // 0 xx___ Ordner bis 99
+            q_track = q_playlist2[q_playlist_index] % 1000              // 1 __xxx Track bis 255
             //basic.showNumber(65255 % 1000)
             //basic.showNumber(Math.idiv(65255, 1000))
         } else {
-            q_deviceState.folder = ordner
-            q_deviceState.track = Math.min(Math.max(titel, 1), YX5300.MAX_TRACKS_PER_FOLDER)
+            q_folder = ordner
+            q_track = Math.min(Math.max(titel, 1), YX5300.MAX_TRACKS_PER_FOLDER)
         }
 
-        //q_deviceState.playMode = (titel == 0) ? ePlayMode.Folder : ePlayMode.Track // ePlayMode.Track
-        //q_deviceState.repeat = repeat & 0x01
-        q_deviceState.maxTracksInFolder = YX5300.MAX_TRACKS_PER_FOLDER
+        //q_playMode = (titel == 0) ? ePlayMode.Folder : ePlayMode.Track // ePlayMode.Track
+        //q_repeat = repeat & 0x01
+        q_maxTracksInFolder = YX5300.MAX_TRACKS_PER_FOLDER
         playTrackOnDevice()//q_deviceState
         //if (repeat == eMp3Repeat.wait)
         //    while (q_deviceState.isPlaying) {
@@ -250,25 +271,25 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
     export function runMp3Command(command: eMp3Command): void {
         switch (command) {
             case eMp3Command.PLAY_NEXT_TRACK:
-                if (q_deviceState.track < q_deviceState.maxTracksInFolder) {
-                    q_deviceState.track += 1
+                if (q_track < q_maxTracksInFolder) {
+                    q_track += 1
                     //if (q_deviceState.playMode === ePlayMode.Track)
                     //    q_deviceState.repeat = eMp3Repeat.einmal
                     playTrackOnDevice()//q_deviceState
                 }
                 break
             case eMp3Command.PLAY_PREVIOUS_TRACK:
-                if (q_deviceState.track > 1)
-                    q_deviceState.track -= 1
+                if (q_track > 1)
+                    q_track -= 1
                 //if (q_deviceState.playMode === ePlayMode.Track)
                 //    q_deviceState.repeat = eMp3Repeat.einmal
                 playTrackOnDevice() //q_deviceState
                 break
             case eMp3Command.INCREASE_VOLUME:
-                setMp3Volume(q_deviceState.volume + 1)
+                setMp3Volume(q_volume + 1)
                 break
             case eMp3Command.DECREASE_VOLUME:
-                setMp3Volume(q_deviceState.volume - 1)
+                setMp3Volume(q_volume - 1)
                 break
             case eMp3Command.PAUSE:
                 sendCommand(YX5300.pause())
@@ -277,7 +298,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
                 sendCommand(YX5300.resume())
                 break
             case eMp3Command.STOP:
-                q_deviceState.playStatus = 0 //   q_deviceState.isPlaying = false
+                q_playStatus = 0 //   q_deviceState.isPlaying = false
                 sendCommand(YX5300.stop())
                 break
             case eMp3Command.MUTE:
@@ -357,14 +378,41 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
     }
 
 
+
     //% group="MP3 Ereignisse" subcategory="MP3 Player" color=#000080
     //% block="Display Playlist" weight=3
     export function display_playlist() {
         if (onMp3DisplayEventHandler) {
+            //onMp3DisplayEventHandler(0, 9, 15, control.millis().toString())
+            //basic.showNumber(q_playlist2.length)
+            for (let zeile = 0; zeile < q_playlist2.length; zeile++) {
+                let text = ((zeile === q_playlist_index) ? "*" : " ")   // 1 Zeichen
+                    + zeile.toString()                                  // 1 Zeichen 0..7
+                    + ((zeile === q_edit_index) ? "*" : " ")            // 1 Zeichen
 
-            for (let Index = 0; Index < q_playlist2.length; Index++) {
-                onMp3DisplayEventHandler(Index, 0, 1, Index.toString())
-                onMp3DisplayEventHandler(Index, 3, 7, q_playlist2[Index].toString())
+                //if (zeile === q_playlist_index)
+                //    onMp3DisplayEventHandler(zeile, 0, 1, "*")
+
+                //onMp3DisplayEventHandler(zeile, 1, 1, zeile.toString())
+                // text += (zeile === q_edit_index) ? "*" : " " // 1 Zeichen
+
+
+                /* if (q_playlist2[zeile]) {
+                    let zahl = q_playlist2[zeile].toString()
+                    text += "     ".substr(0, 5 - zahl.length) + zahl // 5 Zeichen
+
+                    //onMp3DisplayEventHandler(zeile, 3, 7, q_playlist2[zeile].toString())
+                } else {
+                    text += "     " // 5 Zeichen
+                    // onMp3DisplayEventHandler(zeile, 0, 1, zeile.toString())
+
+                }
+
+                if (zeile == 0)
+                    text += control.millis().toString()
+ */
+                //i2c.oled_write_text(zeile, 0, 15, text)
+                onMp3DisplayEventHandler(zeile, 0, 15, text)
 
                 //i2c.oled_write_text(Index, 0, 1, Index, i2c.oled_align.right)
                 //i2c.oled_write_text(Index, 3, 7, serial.getPlaylist()[Index], i2c.oled_align.right)
@@ -447,7 +495,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
 
     // ========== interface iDeviceState
 
-    interface iDeviceState {
+    /* interface iDeviceState {
         track: uint16;
         folder: uint8;
         repeatMode: eMp3Repeat,
@@ -466,7 +514,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
         QUERY_TRACK: uint16;
         QUERY_FOLDER_TRACK_COUNT: uint16;
         QUERY_FOLDER_COUNT: uint16
-    }
+    } */
 
 
     /*   let rxQueue: number[] = []
@@ -517,7 +565,10 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
                 // Hier das gültige Paket verarbeiten oder in deine Queue (Array) pushen!
                 handleResponse2(kommando, datenHigh, datenLow)
             }
+
         }
+
+        //display_playlist()
     }
 
 
@@ -566,7 +617,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
                 break
 
             case YX5300.ResponseType.INIT:
-                q_deviceState.sdCardReady = datenLow // response.payload
+                q_sdCardReady = datenLow // response.payload
                 //q_deviceState.sdCardReady = (response.payload & 0x02) == 0x02
                 break
 
@@ -574,27 +625,27 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
             case YX5300.ResponseType.QUERY_STATUS:
                 // The data high bytes contains the file store (TF/SD Karte is 2). 0 kein Medium, 1 USB-Stick, 2 SD/TF Karte, 0x10 Sleep-Modus
                 // The data low byte contains the playback status: stopped=0, playing=1, paused=2.
-                q_deviceState.playStatus = datenLow // response.payload & 0xFF
+                q_playStatus = datenLow // response.payload & 0xFF
                 //q_deviceState.isPlaying = (response.payload & 0xFF) == 1
                 //handleResponseStatus(response)
                 break
 
             case YX5300.ResponseType.QUERY_VOLUME:
-                q_deviceState.QUERY_VOLUME = datenLow // response.payload
+                q_QUERY_VOLUME = datenLow // response.payload
                 break
 
             case YX5300.ResponseType.QUERY_TOTAL_TRACK_COUNT:
-                q_deviceState.QUERY_TOTAL_TRACK_COUNT = payload // response.payload
+                q_QUERY_TOTAL_TRACK_COUNT = payload // response.payload
                 break
             case YX5300.ResponseType.QUERY_TRACK:
-                q_deviceState.QUERY_TRACK = payload // response.payload
+                q_QUERY_TRACK = payload // response.payload
                 break
             case YX5300.ResponseType.QUERY_FOLDER_TRACK_COUNT:
-                q_deviceState.QUERY_FOLDER_TRACK_COUNT = payload // response.payload
+                q_QUERY_FOLDER_TRACK_COUNT = payload // response.payload
                 break
 
             case YX5300.ResponseType.QUERY_FOLDER_COUNT:
-                q_deviceState.QUERY_FOLDER_COUNT = payload // response.payload
+                q_QUERY_FOLDER_COUNT = payload // response.payload
                 break
         }
 
@@ -653,13 +704,13 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
         //if (!q_deviceState)
         //    return
 
-        q_deviceState.playStatus = 0 // q_deviceState.isPlaying = false
+        q_playStatus = 0 // q_deviceState.isPlaying = false
 
-        if (q_deviceState.track < q_deviceState.maxTracksInFolder)
-            q_deviceState.maxTracksInFolder = q_deviceState.track
+        if (q_track < q_maxTracksInFolder)
+            q_maxTracksInFolder = q_track
 
-        if (q_deviceState.repeatMode === eMp3Repeat.wiederholen) {
-            q_deviceState.track = 1
+        if (q_repeatMode === eMp3Repeat.wiederholen) {
+            q_track = 1
             playTrackOnDevice()
         }
 
@@ -676,26 +727,26 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
         // At end of playback we receive up to two TRACK_COMPLETED events.
         // We use the 1st TRACK_COMPLETED event to notify playback as complete
         // or to advance folder play. A following 2nd event with same playload is ignored.
-        if (q_deviceState && q_deviceState.previousTrackCompletedResponse !== payload) { //response.
+        if (q_previousTrackCompletedResponse !== payload) { //response.
 
             if (onMp3TrackCompletedEventHandler) {
-                onMp3TrackCompletedEventHandler(q_deviceState.folder, q_deviceState.track)
+                onMp3TrackCompletedEventHandler(q_folder, q_track)
             }
 
             //control.raiseEvent(MICROBIT_MAKERBIT_MP3_TRACK_COMPLETED_ID, q_deviceState.track)
 
             //q_deviceState.lastTrackEventValue = q_deviceState.track
-            q_deviceState.playStatus = 0 // q_deviceState.isPlaying = false
+            q_playStatus = 0 // q_deviceState.isPlaying = false
 
-            if (q_deviceState.repeatMode === eMp3Repeat.folder) {
-                q_deviceState.track++                           // hier wird der folgende Titel gestartet
+            if (q_repeatMode === eMp3Repeat.folder) {
+                q_track++                           // hier wird der folgende Titel gestartet
                 playTrackOnDevice()
-            } else if (q_deviceState.repeatMode === eMp3Repeat.playlist && q_playlist2.length > ++q_playlist_index) {
+            } else if (q_playlist2 && q_repeatMode === eMp3Repeat.playlist && q_playlist2.length > ++q_playlist_index) {
                 //q_playlist_index++
                 //q_deviceState.folder = q_playlist[q_playlist_index][0]  //  0 Ordner
                 //q_deviceState.track = q_playlist[q_playlist_index][1]   // 1 Track
-                q_deviceState.folder = Math.idiv(q_playlist2[q_playlist_index], 1000)   // 0 xx___ Ordner bis 99
-                q_deviceState.track = q_playlist2[q_playlist_index] % 1000              // 1 __xxx Track bis 255
+                q_folder = Math.idiv(q_playlist2[q_playlist_index], 1000)   // 0 xx___ Ordner bis 99
+                q_track = q_playlist2[q_playlist_index] % 1000              // 1 __xxx Track bis 255
                 playTrackOnDevice()
             }
 
@@ -704,34 +755,37 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
             //    playTrackOnDevice() // q_deviceState
             //}
 
-            q_deviceState.previousTrackCompletedResponse = payload//response.
+            q_previousTrackCompletedResponse = payload//response.
         }
     }
 
 
     function playTrackOnDevice(): void { //targetState: iDeviceState
-        q_deviceState.previousTrackCompletedResponse = -1
+        q_previousTrackCompletedResponse = -1
 
         //sendCommand(YX5300.playTrackFromFolder(targetState.track, targetState.folder))
 
         //if (targetState.playMode === ePlayMode.Track && targetState.repeat === eMp3Repeat.dauerhaft)
         //    sendCommand(YX5300.enableRepeatModeForCurrentTrack())
 
-        sendCommand(YX5300.playTrackFromFolder(q_deviceState.track, q_deviceState.folder))
+        if (q_folder > 0 && q_folder <= 99 && q_track > 0 && q_track <= 255) {
 
-        if (q_deviceState.repeatMode === eMp3Repeat.wiederholen)
-            sendCommand(YX5300.enableRepeatModeForCurrentTrack())
+            sendCommand(YX5300.playTrackFromFolder(q_track, q_folder))
 
-        //if (q_deviceState.playMode === ePlayMode.Track && q_deviceState.repeat === eMp3Repeat.wiederholen)
-        //    sendCommand(YX5300.enableRepeatModeForCurrentTrack())
+            if (q_repeatMode === eMp3Repeat.wiederholen)
+                sendCommand(YX5300.enableRepeatModeForCurrentTrack())
 
-        if (onMp3TrackStartedEventHandler) {
-            onMp3TrackStartedEventHandler(q_deviceState.folder, q_deviceState.track)
+            //if (q_deviceState.playMode === ePlayMode.Track && q_deviceState.repeat === eMp3Repeat.wiederholen)
+            //    sendCommand(YX5300.enableRepeatModeForCurrentTrack())
+
+            if (onMp3TrackStartedEventHandler) {
+                onMp3TrackStartedEventHandler(q_folder, q_track)
+            }
+
+            //control.raiseEvent(MICROBIT_MAKERBIT_MP3_TRACK_STARTED_ID, q_track)
+            q_playStatus = 1 // q_deviceState.isPlaying = true
+            //q_deviceState.lastTrackEventValue = q_deviceState.track
         }
-
-        //control.raiseEvent(MICROBIT_MAKERBIT_MP3_TRACK_STARTED_ID, q_deviceState.track)
-        q_deviceState.playStatus = 1 // q_deviceState.isPlaying = true
-        //q_deviceState.lastTrackEventValue = q_deviceState.track
     }
 
 

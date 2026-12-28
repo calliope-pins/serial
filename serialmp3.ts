@@ -548,27 +548,30 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
       } */
 
     function readSerial2() {
-        // 1. Blockierend auf genau 1 Byte warten (verhindert auch gleich den CPU-Absturz!)
-        const start_buffer = serial.readBuffer(1)
+        while (true) {
+            // 1. Blockierend auf genau 1 Byte warten (verhindert auch gleich den CPU-Absturz!)
+            const start_buffer = serial.readBuffer(1)
 
-        // 2. Prüfen, ob es das Start-Byte 0x7E (126) vom YX5300 ist
-        if (start_buffer.length > 0 && start_buffer[0] == 0x7E) {
-            // 3. Die restlichen 9 Bytes des Pakets abholen
-            const rest_buffer = serial.readBuffer(9)
+            // 2. Prüfen, ob es das Start-Byte 0x7E (126) vom YX5300 ist
+            if (start_buffer.length > 0 && start_buffer[0] == 0x7E) {
+                // 3. Die restlichen 9 Bytes des Pakets abholen
+                const rest_buffer = serial.readBuffer(9)
 
-            // 4. Prüfen, ob das End-Byte (Index 8 im Rest = 10. Byte) 0xEF (239) ist
-            if (rest_buffer.length == 9 && rest_buffer[8] == 0xEF) {
-                const kommando: YX5300.ResponseType = rest_buffer[2] // Das eigentliche Command-Byte (z. B. 0x3D = Track beendet)
-                const datenHigh = rest_buffer[4]
-                const datenLow = rest_buffer[5]
+                // 4. Prüfen, ob das End-Byte (Index 8 im Rest = 10. Byte) 0xEF (239) ist
+                if (rest_buffer.length == 9 && rest_buffer[8] == 0xEF) {
+                    const kommando: YX5300.ResponseType = rest_buffer[2] // Das eigentliche Command-Byte (z. B. 0x3D = Track beendet)
+                    const datenHigh = rest_buffer[4]
+                    const datenLow = rest_buffer[5]
 
-                // Hier das gültige Paket verarbeiten oder in deine Queue (Array) pushen!
-                handleResponse2(kommando, datenHigh, datenLow)
+                    // Hier das gültige Paket verarbeiten oder in deine Queue (Array) pushen!
+                    handleResponse2(kommando, datenHigh, datenLow)
+                }
+
             }
 
+            //display_playlist()
+            basic.pause(100)
         }
-
-        //display_playlist()
     }
 
 

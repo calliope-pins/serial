@@ -14,6 +14,19 @@ namespace serial { // mp3_playlist.ts
         return new Mp3Player(rx, tx)
     }
 
+    let q_onInfoHandler: (zeile: number, text: string) => void = null
+
+    //% group="Serial MP3 Player YX6300" subcategory="MP3 Playlist" color=#000080
+    //% blockId=mp3_on_display_info
+    //% block="wenn MP3 Display-Text $zeile $text"
+    //% draggableParameters="reporter"
+    export function onDisplayInfo(handler: (zeile: number, text: string) => void): void {
+        q_onInfoHandler = handler
+    }
+
+
+
+
     // 2. Die Klasse selbst (kostet 0 Bytes in der .hex, solange create() nirgends aufgerufen wird!)
     export class Mp3Player {
         private track: number
@@ -23,13 +36,12 @@ namespace serial { // mp3_playlist.ts
         private play_index: number
         private edit_index: number
 
-        private onInfoHandler: (text: string) => void
 
         constructor(rx: SerialPin, tx: SerialPin) {
             this.track = 1
             this.volume = 15
             this.playlist = [0, 0, 0, 0, 0, 0, 0, 0]
-            this.onInfoHandler = null
+            //this.onDisplayEventHandler = null
             //serial.redirect(tx, rx, BaudRate.BaudRate9600)
             //serial.setRxBufferSize(32)
             //basic.pause(100)
@@ -42,7 +54,7 @@ namespace serial { // mp3_playlist.ts
 
 
         //% group="Playlist" subcategory="MP3 Playlist" color=#000080
-        //% block="%mp3 Index %index Ordner %ordner Titel %titel" weight=3
+        //% block="Playlist %mp3 Index %index Ordner %ordner Titel %titel" weight=3
         //% index.min=0 index.max=7 index.defl=0
         //% ordner.min=1 ordner.max=99 ordner.defl=1 titel.min=1 titel.max=255 titel.defl=1
         public setPlaylist(index: number, ordner: number, titel: number) {
@@ -62,7 +74,7 @@ namespace serial { // mp3_playlist.ts
         //% group="Playlist" subcategory="MP3 Playlist" color=#000080
         //% block="%mp3 Display Playlist" weight=3
         public display_playlist() {
-            if (onMp3DisplayEventHandler) {
+            if (q_onInfoHandler) {
                 //onMp3DisplayEventHandler(0, 9, 15, control.millis().toString())
                 //basic.showNumber(q_playlist2.length)
                 for (let zeile = 0; zeile < this.playlist.length; zeile++) {
@@ -80,12 +92,14 @@ namespace serial { // mp3_playlist.ts
                     if (this.playlist[zeile]) {
                         let zahl = this.playlist[zeile].toString()
                         //text += "     ".substr(0, 5 - zahl.length) + zahl // 5 Zeichen
-                        onMp3DisplayEventHandler(zeile, 0, 7, text + "     ".substr(0, 5 - zahl.length) + zahl)
+                        //onMp3DisplayEventHandler(zeile, 0, 7, text + "     ".substr(0, 5 - zahl.length) + zahl)
+                        // this.onDisplayEventHandler(zeile,  text + "     ".substr(0, 5 - zahl.length) + zahl)
 
                         //onMp3DisplayEventHandler(zeile, 3, 7, q_playlist2[zeile].toString())
                     } else {
                         //text += "     " // 5 Zeichen
-                        onMp3DisplayEventHandler(zeile, 0, 7, text + "     ")
+                        //onMp3DisplayEventHandler(zeile, 0, 7, text + "     ")
+                        // this.onDisplayEventHandler(zeile, text + "     ")
                         // onMp3DisplayEventHandler(zeile, 0, 1, zeile.toString())
 
                     }
@@ -115,23 +129,44 @@ namespace serial { // mp3_playlist.ts
 
 
 
+        // ========== group="MP3 Ereignisse" subcategory="MP3 Player" color=#000080
 
+     /*    private onInfoHandler: (text: string) => void
         // 1. Der C-förmige Event-Block (mit ziehbarem Parameter "text" im Block-Kopf!)
-       //% group="Playlist" subcategory="MP3 Playlist" color=#000080
+        //% group="Playlist" subcategory="MP3 Playlist" color=#000080
         //% blockId=mp3_on_display_info
-        //% block="%mp3 wenn Display-Text $text" weight=2
+        //% block="%mp3|wenn Display-Text $text"
         //% draggableParameters="reporter"
         public onDisplayInfo(handler: (text: string) => void): void {
             this.onInfoHandler = handler
         }
 
-        // 2. Interne Hilfsmethode in der Klasse, um das Event auszulösen
-        private notifyDisplay(msg: string): void {
-            if (this.onInfoHandler) {
-                this.onInfoHandler(msg)
-            }
+
+
+        private onDisplayEventHandler: (zeile: number, text: string) => void//
+
+
+        // 1. Der C-förmige Event-Block (mit ziehbarem Parameter "text" im Block-Kopf!)
+
+        //% group="Playlist" subcategory="MP3 Playlist" color=#000080
+        // blockId=mp3_on_display_info
+        //% block="Display %mp3| Zeile $zeile Text $text" weight=2
+        //% draggableParameters="reporter"
+        public onDisplayEvent(handler: (zeile: number, text: string) => void): void {//
+            this.onDisplayEventHandler = handler
         }
 
+        // 2. Interne Hilfsmethode in der Klasse, um das Event auszulösen
+        //private notifyDisplay(zeile: number, msg: string): void {
+        //    if (this.onDisplayEventHandler) {
+        //        this.onDisplayEventHandler(zeile, msg)
+        //    }
+        //}
+        private notifyDisplay(zeile: number,msg: string): void {
+            if (q_onInfoHandler) {
+                q_onInfoHandler(zeile, msg)
+            }
+        } */
 
 
 

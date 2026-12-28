@@ -387,7 +387,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
             //onMp3DisplayEventHandler(0, 9, 15, control.millis().toString())
             //basic.showNumber(q_playlist2.length)
             for (let zeile = 0; zeile < q_playlist2.length; zeile++) {
-                let text = ((zeile === q_playlist_index) ? "*" : " ")   // 1 Zeichen
+                const text = ((zeile === q_playlist_index) ? "*" : " ")   // 1 Zeichen
                     + zeile.toString()                                  // 1 Zeichen 0..7
                     + ((zeile === q_edit_index) ? "*" : " ")            // 1 Zeichen
 
@@ -398,27 +398,40 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
                 // text += (zeile === q_edit_index) ? "*" : " " // 1 Zeichen
 
 
-                 if (q_playlist2[zeile]) {
+                if (q_playlist2[zeile]) {
                     let zahl = q_playlist2[zeile].toString()
-                    text += "     ".substr(0, 5 - zahl.length) + zahl // 5 Zeichen
+                    //text += "     ".substr(0, 5 - zahl.length) + zahl // 5 Zeichen
+                    onMp3DisplayEventHandler(zeile, 0, 7, text + "     ".substr(0, 5 - zahl.length) + zahl)
 
                     //onMp3DisplayEventHandler(zeile, 3, 7, q_playlist2[zeile].toString())
                 } else {
-                    text += "     " // 5 Zeichen
+                    //text += "     " // 5 Zeichen
+                    onMp3DisplayEventHandler(zeile, 0, 7, text + "     ")
                     // onMp3DisplayEventHandler(zeile, 0, 1, zeile.toString())
 
                 }
-/*
-                if (zeile == 0)
-                    text += control.millis().toString()
- */
+                /*
+                                if (zeile == 0)
+                                    text += control.millis().toString()
+                 */
                 //i2c.oled_write_text(zeile, 0, 15, text)
-                onMp3DisplayEventHandler(zeile, 0, 15, text)
+                //onMp3DisplayEventHandler(zeile, 0, 15, text)
 
                 //i2c.oled_write_text(Index, 0, 1, Index, i2c.oled_align.right)
                 //i2c.oled_write_text(Index, 3, 7, serial.getPlaylist()[Index], i2c.oled_align.right)
             }
         }
+    }
+
+
+    //% group="MP3 Ereignisse" subcategory="MP3 Player" color=#000080
+    //% block="Display aktualisieren" weight=2
+    export function display_changed() {
+        if (q_lastResponseType > 0) {
+            q_lastResponseType = 0
+            return true
+        } else
+            return false
     }
 
     /* 

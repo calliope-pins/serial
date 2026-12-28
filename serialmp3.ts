@@ -33,7 +33,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
     let q_track = 1     // Titel
     let q_volume = 30   // Lautstärke
     let q_repeatMode: eMp3Repeat = eMp3Repeat.einmal // bei playMp3TrackFromFolder-Block gespeichert; einmal=0, wiederholen=1, folder=2, playlist=4
-    let q_lastResponseType: YX5300.ResponseType = 0 // != 0 -> Anzeige aktualisieren, wird danach auf 0 gesetzt
+    export let q_lastResponseType: YX5300.ResponseType = 0 // != 0 -> Anzeige aktualisieren, wird danach auf 0 gesetzt
     //playMode= ePlayMode.Track,
     //repeat= eMp3Repeat.einmal,
     let q_maxTracksInFolder = YX5300.MAX_TRACKS_PER_FOLDER // max bei PLAY_NEXT_TRACK; bei TrackNotFound auf q_track gesetzt und bei playMp3TrackFromFolder auf 255
@@ -369,7 +369,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
     }
 
 
-    let onMp3DisplayEventHandler: (zeile: number, von: number, bis: number, text: string) => void
+    export let onMp3DisplayEventHandler: (zeile: number, von: number, bis: number, text: string) => void
 
     //% group="MP3 Ereignisse" subcategory="MP3 Player" color=#000080
     //% block="Display" weight=4

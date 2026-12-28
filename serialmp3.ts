@@ -29,22 +29,23 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
     //const MICROBIT_MAKERBIT_MP3_TRACK_STARTED_ID = 756
     //const MICROBIT_MAKERBIT_MP3_TRACK_COMPLETED_ID = 757
 
-    let q_track = 1
-    let q_folder = 1
-    let q_repeatMode = eMp3Repeat.einmal
+    let q_folder = 1    // Ordner
+    let q_track = 1     // Titel
+    let q_volume = 30   // Lautstärke
+    let q_repeatMode: eMp3Repeat = eMp3Repeat.einmal // bei playMp3TrackFromFolder-Block gespeichert; einmal=0, wiederholen=1, folder=2, playlist=4
+    let q_lastResponseType: YX5300.ResponseType = 0 // != 0 -> Anzeige aktualisieren, wird danach auf 0 gesetzt
     //playMode= ePlayMode.Track,
     //repeat= eMp3Repeat.einmal,
-    let q_maxTracksInFolder = YX5300.MAX_TRACKS_PER_FOLDER
-    let q_volume = 30
-    let q_previousTrackCompletedResponse = -1
+    let q_maxTracksInFolder = YX5300.MAX_TRACKS_PER_FOLDER // max bei PLAY_NEXT_TRACK; bei TrackNotFound auf q_track gesetzt und bei playMp3TrackFromFolder auf 255
+    let q_previousTrackCompletedResponse = -1// verhindert doppelte TrackCompleted Responsen vom MP3 Modul
     //lastTrackEventValue= 0,
     //isPlaying= false,
 
-    let q_playStatus = 0 // 0 Stopped, 1 Playing, 2 Paused
-    let q_sdCardReady = 0 // 2 ist SD bereit (1 wäre USB Stick)
+    let q_playStatus = 0 // 0 Stopped, 1 Playing, 2 Paused; Ergebnis von QUERY_STATUS; nur für mp3Status-Block
+    let q_sdCardReady = 0 // 0 nicht bereit 2 SD bereit (1 wäre USB Stick); Ergebnis von INIT; nur für mp3Status-Block
 
     // QUERY bedeutet - es kommt eine Response mit dem CommandCode
-    let q_QUERY_VOLUME = 0
+    let q_QUERY_VOLUME = 0 // 
     let q_QUERY_TOTAL_TRACK_COUNT = 0
     let q_QUERY_TRACK = 0
     let q_QUERY_FOLDER_TRACK_COUNT = 0
@@ -298,7 +299,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
                 sendCommand(YX5300.resume())
                 break
             case eMp3Command.STOP:
-                q_playStatus = 0 //   q_deviceState.isPlaying = false
+                q_playStatus = 0 // 0 Stopped, 1 Playing, 2 Paused
                 sendCommand(YX5300.stop())
                 break
             case eMp3Command.MUTE:
@@ -397,7 +398,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
                 // text += (zeile === q_edit_index) ? "*" : " " // 1 Zeichen
 
 
-                /* if (q_playlist2[zeile]) {
+                 if (q_playlist2[zeile]) {
                     let zahl = q_playlist2[zeile].toString()
                     text += "     ".substr(0, 5 - zahl.length) + zahl // 5 Zeichen
 
@@ -407,7 +408,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
                     // onMp3DisplayEventHandler(zeile, 0, 1, zeile.toString())
 
                 }
-
+/*
                 if (zeile == 0)
                     text += control.millis().toString()
  */
@@ -559,12 +560,13 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
 
                 // 4. Prüfen, ob das End-Byte (Index 8 im Rest = 10. Byte) 0xEF (239) ist
                 if (rest_buffer.length == 9 && rest_buffer[8] == 0xEF) {
-                    const kommando: YX5300.ResponseType = rest_buffer[2] // Das eigentliche Command-Byte (z. B. 0x3D = Track beendet)
+                    const responseType: YX5300.ResponseType = rest_buffer[2] // Das eigentliche Command-Byte (z. B. 0x3D = Track beendet)
                     const datenHigh = rest_buffer[4]
                     const datenLow = rest_buffer[5]
 
                     // Hier das gültige Paket verarbeiten oder in deine Queue (Array) pushen!
-                    handleResponse2(kommando, datenHigh, datenLow)
+                    handleResponse2(responseType, datenHigh, datenLow)
+
                 }
 
             }
@@ -606,12 +608,12 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
           }
       } */
 
-    function handleResponse2(kommando: YX5300.ResponseType, datenHigh: number, datenLow: number) {
+    function handleResponse2(responseType: YX5300.ResponseType, datenHigh: number, datenLow: number) {
         // let kommando = rest[2] // Das eigentliche Command-Byte (z. B. 0x3D = Track beendet)
         // let datenHigh = rest[4]
         // let datenLow = rest[5]
         const payload = (datenHigh << 8) | datenLow
-        switch (kommando) {
+        switch (responseType) {
             case YX5300.ResponseType.TRACK_NOT_FOUND:
                 handleResponseTrackNotFound()
                 break
@@ -628,7 +630,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
             case YX5300.ResponseType.QUERY_STATUS:
                 // The data high bytes contains the file store (TF/SD Karte is 2). 0 kein Medium, 1 USB-Stick, 2 SD/TF Karte, 0x10 Sleep-Modus
                 // The data low byte contains the playback status: stopped=0, playing=1, paused=2.
-                q_playStatus = datenLow // response.payload & 0xFF
+                q_playStatus = datenLow // 0 Stopped, 1 Playing, 2 Paused // response.payload & 0xFF
                 //q_deviceState.isPlaying = (response.payload & 0xFF) == 1
                 //handleResponseStatus(response)
                 break
@@ -707,7 +709,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
         //if (!q_deviceState)
         //    return
 
-        q_playStatus = 0 // q_deviceState.isPlaying = false
+        q_playStatus = 0 // 0 Stopped, 1 Playing, 2 Paused
 
         if (q_track < q_maxTracksInFolder)
             q_maxTracksInFolder = q_track
@@ -739,7 +741,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
             //control.raiseEvent(MICROBIT_MAKERBIT_MP3_TRACK_COMPLETED_ID, q_deviceState.track)
 
             //q_deviceState.lastTrackEventValue = q_deviceState.track
-            q_playStatus = 0 // q_deviceState.isPlaying = false
+            q_playStatus = 0 // 0 Stopped, 1 Playing, 2 Paused
 
             if (q_repeatMode === eMp3Repeat.folder) {
                 q_track++                           // hier wird der folgende Titel gestartet
@@ -786,7 +788,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
             }
 
             //control.raiseEvent(MICROBIT_MAKERBIT_MP3_TRACK_STARTED_ID, q_track)
-            q_playStatus = 1 // q_deviceState.isPlaying = true
+            q_playStatus = 1 // 0 Stopped, 1 Playing, 2 Paused
             //q_deviceState.lastTrackEventValue = q_deviceState.track
         }
     }

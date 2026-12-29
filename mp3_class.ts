@@ -23,16 +23,16 @@ namespace serial { // mp3_class.ts
         private sdcard_ready = 0 // 0 nicht bereit 2 SD bereit (1 wäre USB Stick); Ergebnis von INIT; nur für mp3Status-Block
 
         // QUERY bedeutet - es kommt eine Response mit dem CommandCode
-        private q_QUERY_VOLUME = 0 //
-        private q_QUERY_TOTAL_TRACK_COUNT = 0
-        private q_QUERY_TRACK = 0
-        private q_QUERY_FOLDER_TRACK_COUNT = 0
-        private q_QUERY_FOLDER_COUNT = 0
+        private query_VOLUME = 0 //
+        private query_TOTAL_TRACK_COUNT = 0
+        private query_TRACK = 0
+        private query_FOLDER_TRACK_COUNT = 0
+        private query_FOLDER_COUNT = 0
 
 
-        public onMp3TrackCompletedEventHandler: (ordner: number, titel: number) => void
-        public onMp3TrackStartedEventHandler: (ordner: number, titel: number) => void
-        public onMp3DisplayEventHandler: (zeile: number, von: number, bis: number, text: string) => void
+        public onTrackStartedEventHandler: (ordner: number, titel: number) => void
+        public onTrackCompletedEventHandler: (ordner: number, titel: number) => void
+        public onDisplayEventHandler: (zeile: number, von: number, bis: number, text: string) => void
 
 
         constructor(rx: SerialPin, tx: SerialPin) {
@@ -48,6 +48,7 @@ namespace serial { // mp3_class.ts
             setMp3Volume(30)
 
         }
+
         private read_serial_background() {
             while (true) {
                 // 1. Blockierend auf genau 1 Byte warten (verhindert auch gleich den CPU-Absturz!)
@@ -57,7 +58,19 @@ namespace serial { // mp3_class.ts
                 if (start_buffer.length > 0 && start_buffer[0] == 0x7E) {
                     // 3. Die restlichen 9 Bytes des Pakets abholen
                     const rest_buffer = serial.readBuffer(9)
-
+                    /*
+Byte-Index	Bedeutung	Wert (Hex)	Erklärung
+0	Start-Byte	0x7E	Paketbeginn
+1	Version	0xFF	    Protokollversion
+2	Länge	0x06	    Anzahl der folgenden Bytes bis zur Checksumme
+3	Response-Code 0x4C	Antwort auf QUERY_TRACK (STS_PLAYING)
+4	Feedback	0x00	Standardmäßig 0x00
+5	Track High-Byte (DAT1)	z. B. 0x00	Oberes Byte der Titelnummer
+6	Track Low-Byte (DAT2)	z. B. 0x03	Unteres Byte der Titelnummer (hier: Track 3)
+7	Checksum High	0xFE	Prüfsumme High-Byte
+8	Checksum Low	0xAC	Prüfsumme Low-Byte
+9	End-Byte	0xEF	Paketende
+                    */
                     // 4. Prüfen, ob das End-Byte (Index 8 im Rest = 10. Byte) 0xEF (239) ist
                     if (rest_buffer.length == 9 && rest_buffer[8] == 0xEF) {
                         // Hier das gültige Paket verarbeiten oder in deine Queue (Array) pushen!
@@ -74,10 +87,10 @@ namespace serial { // mp3_class.ts
         }
 
         // aufgerufen von read_serial_background
-        private handle_response(responseType: YX5300.ResponseType, datenHigh: number, datenLow: number) {
-            const payload = (datenHigh << 8) | datenLow
+        private handle_response(response_type: YX5300.ResponseType, daten_high: number, daten_low: number) {
+            const payload = (daten_high << 8) | daten_low
 
-            switch (responseType) {
+            switch (response_type) {
                 case YX5300.ResponseType.TRACK_NOT_FOUND:
                     this.play_status = 0 // 0 Stopped, 1 Playing, 2 Paused
                     if (this.max_tracks_in_folder > this.track) // this.track NOT_FOUND
@@ -93,10 +106,9 @@ namespace serial { // mp3_class.ts
                     // We use the 1st TRACK_COMPLETED event to notify playback as complete
                     // or to advance folder play. A following 2nd event with same playload is ignored
                     if (this.previous_track_completed_response !== payload) {
-                        if (this.onMp3TrackCompletedEventHandler)
-                            this.onMp3TrackCompletedEventHandler(this.folder, this.track) // Event auslösen wenn abonniert
+                        if (this.onTrackCompletedEventHandler)
+                            this.onTrackCompletedEventHandler(this.folder, this.track) // Event auslösen wenn abonniert
                         this.play_status = 0 // 0 Stopped, 1 Playing, 2 P
-
                         if (this.repeat_mode === eMp3Repeat.folder) {
                             this.track++                            // hier wird der Titel track+1 gestartet
                             this.play_track()
@@ -109,29 +121,29 @@ namespace serial { // mp3_class.ts
                     }
                     break
                 case YX5300.ResponseType.INIT:
-                    this.sdcard_ready = datenLow
+                    this.sdcard_ready = daten_low
                     break
 
                 // QUERY bedeutet - es kommt eine Response mit dem CommandCode
                 case YX5300.ResponseType.QUERY_STATUS:
                     // The data high bytes contains the file store (TF/SD Karte is 2). 0 kein Medium, 1 USB-Stick, 2 SD/TF Karte, 0x10 Sleep-Modus
                     // The data low byte contains the playback status: stopped=0, playing=1, paused=2.
-                    this.play_status = datenLow // 0 Stopped, 1 Playing, 2 Paused // response.payload & 0xFF
+                    this.play_status = daten_low // 0 Stopped, 1 Playing, 2 Paused // response.payload & 0xFF
                     break
                 case YX5300.ResponseType.QUERY_VOLUME:
-                    this.q_QUERY_VOLUME = datenLow
+                    this.query_VOLUME = daten_low
                     break
                 case YX5300.ResponseType.QUERY_TOTAL_TRACK_COUNT:
-                    this.q_QUERY_TOTAL_TRACK_COUNT = payload
+                    this.query_TOTAL_TRACK_COUNT = payload
                     break
                 case YX5300.ResponseType.QUERY_TRACK:
-                    this.q_QUERY_TRACK = payload
+                    this.query_TRACK = payload
                     break
                 case YX5300.ResponseType.QUERY_FOLDER_TRACK_COUNT:
-                    this.q_QUERY_FOLDER_TRACK_COUNT = payload
+                    this.query_FOLDER_TRACK_COUNT = payload
                     break
                 case YX5300.ResponseType.QUERY_FOLDER_COUNT:
-                    this.q_QUERY_FOLDER_COUNT = payload
+                    this.query_FOLDER_COUNT = payload
                     break
             } // switch
         }
@@ -142,8 +154,8 @@ namespace serial { // mp3_class.ts
                 this.send_command(YX5300.playTrackFromFolder(this.track, this.folder)) // Start 1 Titel abspielen
                 if (this.repeat_mode === eMp3Repeat.wiederholen)
                     this.send_command(YX5300.enableRepeatModeForCurrentTrack()) // RepeatMode aktivieren (den selben Titel wiederholen)
-                if (this.onMp3TrackStartedEventHandler)
-                    this.onMp3TrackStartedEventHandler(this.folder, this.track) // Event auslösen wenn abonniert
+                if (this.onTrackStartedEventHandler)
+                    this.onTrackStartedEventHandler(this.folder, this.track) // Event auslösen wenn abonniert
                 this.play_status = 1 // 0 Stopped, 1 Playing, 2 Paused
                 //q_deviceState.lastTrackEventValue = q_deviceState.track
             }

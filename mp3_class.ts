@@ -43,10 +43,10 @@ namespace serial { // mp3_class.ts
             this.playlist = [0, 0, 0, 0, 0, 0, 0, 0] // readonly immer 8 Elemente
 
             //control.inBackground(() => this.read_serial_background())
-            runMp3Command(eMp3Command.RESET)
-            this.send_command(YX5300.unmute())
-            setMp3Volume(30)
 
+            runMp3Command(eMp3Command.RESET)    // Block
+            this.send_command(YX5300.unmute())
+            setMp3Volume(30)                    // Block
         }
 
         private read_serial_background() {
@@ -75,15 +75,14 @@ Byte-Index	Bedeutung	Wert (Hex)	Erklärung
                     if (rest_buffer.length == 9 && rest_buffer[8] == 0xEF) {
                         // Hier das gültige Paket verarbeiten oder in deine Queue (Array) pushen!
                         this.handle_response(
-                            rest_buffer[2], // Das eigentliche Command-Byte (z. B. 0x3D = Track beendet)
-                            rest_buffer[4], // datenHigh
-                            rest_buffer[5]  // datenLow
+                            rest_buffer[2], // Response-Code; Das eigentliche Command-Byte (z. B. 0x3D = Track beendet)
+                            rest_buffer[4], // High-Byte
+                            rest_buffer[5]  // Low-Byte
                         )
                     }
                 }
-                //display_playlist()
                 basic.pause(100)
-            }
+            } // while (true)
         }
 
         // aufgerufen von read_serial_background
@@ -161,12 +160,12 @@ Byte-Index	Bedeutung	Wert (Hex)	Erklärung
             }
         }
 
-        private send_command(command: Buffer): void {
+        public send_command(command: Buffer): void {
             serial.writeBuffer(command)
             basic.pause(YX5300.REQUIRED_PAUSE_BETWEEN_COMMANDS_MILLIS)
         }
 
 
-    }
+    } // export class mp3_class
 
 } // mp3_class.ts

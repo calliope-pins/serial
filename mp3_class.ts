@@ -94,7 +94,7 @@ namespace serial { // mp3_class.ts
                     // or to advance folder play. A following 2nd event with same playload is ignored
                     if (this.previous_track_completed_response !== payload) {
                         if (this.onMp3TrackCompletedEventHandler)
-                            this.onMp3TrackCompletedEventHandler(this.folder, this.track) // Event auslösen
+                            this.onMp3TrackCompletedEventHandler(this.folder, this.track) // Event auslösen wenn abonniert
                         this.play_status = 0 // 0 Stopped, 1 Playing, 2 P
 
                         if (this.repeat_mode === eMp3Repeat.folder) {
@@ -137,8 +137,16 @@ namespace serial { // mp3_class.ts
         }
 
         public play_track(): void {
-
-
+            this.previous_track_completed_response = -1
+            if (this.folder > 0 && this.folder <= 99 && this.track > 0 && this.track <= 255) {
+                this.send_command(YX5300.playTrackFromFolder(this.track, this.folder)) // Start 1 Titel abspielen
+                if (this.repeat_mode === eMp3Repeat.wiederholen)
+                    this.send_command(YX5300.enableRepeatModeForCurrentTrack()) // RepeatMode aktivieren (den selben Titel wiederholen)
+                if (this.onMp3TrackStartedEventHandler)
+                    this.onMp3TrackStartedEventHandler(this.folder, this.track) // Event auslösen wenn abonniert
+                this.play_status = 1 // 0 Stopped, 1 Playing, 2 Paused
+                //q_deviceState.lastTrackEventValue = q_deviceState.track
+            }
         }
 
         private send_command(command: Buffer): void {

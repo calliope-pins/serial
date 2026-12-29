@@ -58,13 +58,20 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
 
     //% group="Serial MP3 Player YX6300" subcategory="MP3 Player" color=#000080
     //% block="MP3 Player RX %rx TX %tx" weight=8
-    //% rx.defl=SerialPin.C16 tx.defl=SerialPin.C17
-    export function mp3_connect(rx: SerialPin, tx: SerialPin): void {
-        mp3 = new mp3_class(rx, tx)
-        
-        mp3_run_command(e_mp3_command.RESET)    // Block
+    //% rx.defl=DigitalPin.C16 tx.defl=DigitalPin.C17
+    export function mp3_connect(rx: DigitalPin, tx: DigitalPin): void {
+        mp3 = new mp3_class(rx as number, tx as number)
+
+        //mp3.send_command(YX5300.reset()) // ergänzt
+        //basic.pause(800) // control.waitMicros(3000000) // 3s
+        mp3.send_command(YX5300.selectDeviceTfCard())
+        basic.pause(200) // control.waitMicros(500 * 1000) // 0,5s
+
+        //mp3_run_command(e_mp3_command.RESET)    // Block
+
         mp3.send_command(YX5300.unmute())
         mp3_set_volume(30)                      // Block
+        //basic.showNumber(0)
         /* 
                 serial.redirect(mp3RX as number, mp3TX as number, BaudRate.BaudRate9600)
                 serial.setRxBufferSize(32)
@@ -104,6 +111,11 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
         }
     }
 
+    //% group="Serial MP3 Player YX6300" subcategory="MP3 Player" color=#000080
+    //% block="Simulator" weight=1
+    export function simulator() {
+        return "€".charCodeAt(0) == 8364
+    }
 
     export const enum e_mp3_status {
         Ordner,
@@ -213,9 +225,8 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
     //% group="MP3 Kommandos" subcategory="MP3 Player" color=#000080
     //% block="spiele Ordner %ordner Titel %titel || %repeat" weight=48
     //% ordner.min=1 ordner.max=99 ordner.defl=1 titel.min=1 titel.max=255 titel.defl=1
-    //% repeat.defl=eMp3Repeat.einmal
+    //% e_mp3_repeat.defl=eMp3Repeat.einmal
     export function mp3_play_track(ordner: number, titel: number, repeat = e_mp3_repeat.einmal): void {
-
         if (repeat === e_mp3_repeat.playlist) {
             mp3.play_index = 0
             mp3.folder = Math.idiv(mp3.playlist[mp3.play_index], 1000)   // 0 xx___ Ordner bis 99
@@ -230,6 +241,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
         //q_playMode = (titel == 0) ? ePlayMode.Folder : ePlayMode.Track // ePlayMode.Track
         //q_repeat = repeat & 0x01
         mp3.max_tracks_in_folder = YX5300.MAX_TRACKS_PER_FOLDER
+        basic.showNumber(titel)
         mp3.play_track() //    playTrackOnDevice()//q_deviceState
         //if (repeat == eMp3Repeat.wait)
         //    while (q_deviceState.isPlaying) {

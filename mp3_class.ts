@@ -6,13 +6,13 @@ namespace serial { // mp3_class.ts
 
     // 2. Die Klasse selbst (kostet 0 Bytes in der .hex, solange create() nirgends aufgerufen wird!)
     export class mp3_class {
-        private folder: number = 1  // Ordner
-        private track: number = 1   // Titel
-        private volume: number = 20 // Lautstärke
+        public folder: number = 1  // Ordner
+        public track: number = 1   // Titel
+        public volume: number = 20 // Lautstärke
 
-        private readonly playlist: number[] // readonly immer 8 Elemente
-        private play_index: number = 0 // aktueller Titel in der Playlist
-        private edit_index: number = 0 // aktuelle Eingabezeile in der Playlist (KeyPad)
+        public readonly playlist: number[] // readonly immer 8 Elemente
+        public play_index: number = 0 // aktueller Titel in der Playlist
+        public edit_index: number = 0 // aktuelle Eingabezeile in der Playlist (KeyPad)
 
         private repeat_mode: eMp3Repeat = eMp3Repeat.einmal // bei playMp3TrackFromFolder-Block gespeichert; einmal=0, wiederholen=1, folder=2, playlist=4
         private last_response_type: YX5300.ResponseType = 0 // != 0 -> Anzeige aktualisieren, wird danach auf 0 gesetzt
@@ -46,7 +46,7 @@ namespace serial { // mp3_class.ts
 
             runMp3Command(eMp3Command.RESET)    // Block
             this.send_command(YX5300.unmute())
-            setMp3Volume(30)                    // Block
+            mp3_set_volume(30)                    // Block
         }
 
         private read_serial_background() {

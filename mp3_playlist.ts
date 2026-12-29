@@ -1,7 +1,7 @@
 namespace serial { // mp3_playlist.ts
     /*
     */
-
+/* 
     // color="#0078D7" icon="\uf001" block="MP3 Player"
     //namespace mp3 {
 
@@ -63,7 +63,7 @@ namespace serial { // mp3_playlist.ts
         // group="Playlist" subcategory="MP3 Playlist" color=#000080
         // block="%mp3 Display Playlist" weight=3
         public display_playlist() {
-            if (onMp3DisplayEventHandler) {
+            if (mp3.onDisplayEventHandler) {
                 //onMp3DisplayEventHandler(0, 9, 15, control.millis().toString())
                 //basic.showNumber(q_playlist2.length)
                 for (let zeile = 0; zeile < this.playlist.length; zeile++) {
@@ -92,10 +92,7 @@ namespace serial { // mp3_playlist.ts
                         // onMp3DisplayEventHandler(zeile, 0, 1, zeile.toString())
 
                     }
-                    /*
-                                    if (zeile == 0)
-                                        text += control.millis().toString()
-                     */
+                   
                     //i2c.oled_write_text(zeile, 0, 15, text)
                     //onMp3DisplayEventHandler(zeile, 0, 15, text)
 
@@ -145,5 +142,5 @@ namespace serial { // mp3_playlist.ts
     }
     //}
 
-
+ */
 } // mp3_playlist.ts

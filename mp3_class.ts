@@ -1,0 +1,152 @@
+// Gib deinen Code hier ein
+namespace serial { // mp3_class.ts
+    /*
+
+    */
+
+    // 2. Die Klasse selbst (kostet 0 Bytes in der .hex, solange create() nirgends aufgerufen wird!)
+    export class mp3_class {
+        private folder: number = 1  // Ordner
+        private track: number = 1   // Titel
+        private volume: number = 20 // Lautstärke
+
+        private readonly playlist: number[] // readonly immer 8 Elemente
+        private play_index: number = 0 // aktueller Titel in der Playlist
+        private edit_index: number = 0 // aktuelle Eingabezeile in der Playlist (KeyPad)
+
+        private repeat_mode: eMp3Repeat = eMp3Repeat.einmal // bei playMp3TrackFromFolder-Block gespeichert; einmal=0, wiederholen=1, folder=2, playlist=4
+        private last_response_type: YX5300.ResponseType = 0 // != 0 -> Anzeige aktualisieren, wird danach auf 0 gesetzt
+        private max_tracks_in_folder: number = YX5300.MAX_TRACKS_PER_FOLDER // max bei PLAY_NEXT_TRACK; bei TrackNotFound auf q_track gesetzt und bei playMp3TrackFromFolder auf 255
+        private previous_track_completed_response: number = -1 // verhindert doppelte TrackCompleted Responsen vom MP3 Modul
+
+        private play_status = 0 // 0 Stopped, 1 Playing, 2 Paused; Ergebnis von QUERY_STATUS; nur für mp3Status-Block
+        private sdcard_ready = 0 // 0 nicht bereit 2 SD bereit (1 wäre USB Stick); Ergebnis von INIT; nur für mp3Status-Block
+
+        // QUERY bedeutet - es kommt eine Response mit dem CommandCode
+        private q_QUERY_VOLUME = 0 //
+        private q_QUERY_TOTAL_TRACK_COUNT = 0
+        private q_QUERY_TRACK = 0
+        private q_QUERY_FOLDER_TRACK_COUNT = 0
+        private q_QUERY_FOLDER_COUNT = 0
+
+
+        public onMp3TrackCompletedEventHandler: (ordner: number, titel: number) => void
+        public onMp3TrackStartedEventHandler: (ordner: number, titel: number) => void
+        public onMp3DisplayEventHandler: (zeile: number, von: number, bis: number, text: string) => void
+
+
+        constructor(rx: SerialPin, tx: SerialPin) {
+            serial.redirect(tx, rx, BaudRate.BaudRate9600)
+            serial.setRxBufferSize(32)
+            basic.pause(100)
+
+            this.playlist = [0, 0, 0, 0, 0, 0, 0, 0] // readonly immer 8 Elemente
+
+            //control.inBackground(() => this.read_serial_background())
+            runMp3Command(eMp3Command.RESET)
+            this.send_command(YX5300.unmute())
+            setMp3Volume(30)
+
+        }
+        private read_serial_background() {
+            while (true) {
+                // 1. Blockierend auf genau 1 Byte warten (verhindert auch gleich den CPU-Absturz!)
+                const start_buffer = serial.readBuffer(1)
+
+                // 2. Prüfen, ob es das Start-Byte 0x7E (126) vom YX5300 ist
+                if (start_buffer.length > 0 && start_buffer[0] == 0x7E) {
+                    // 3. Die restlichen 9 Bytes des Pakets abholen
+                    const rest_buffer = serial.readBuffer(9)
+
+                    // 4. Prüfen, ob das End-Byte (Index 8 im Rest = 10. Byte) 0xEF (239) ist
+                    if (rest_buffer.length == 9 && rest_buffer[8] == 0xEF) {
+                        // Hier das gültige Paket verarbeiten oder in deine Queue (Array) pushen!
+                        this.handle_response(
+                            rest_buffer[2], // Das eigentliche Command-Byte (z. B. 0x3D = Track beendet)
+                            rest_buffer[4], // datenHigh
+                            rest_buffer[5]  // datenLow
+                        )
+                    }
+                }
+                //display_playlist()
+                basic.pause(100)
+            }
+        }
+
+        // aufgerufen von read_serial_background
+        private handle_response(responseType: YX5300.ResponseType, datenHigh: number, datenLow: number) {
+            const payload = (datenHigh << 8) | datenLow
+
+            switch (responseType) {
+                case YX5300.ResponseType.TRACK_NOT_FOUND:
+                    this.play_status = 0 // 0 Stopped, 1 Playing, 2 Paused
+                    if (this.max_tracks_in_folder > this.track) // this.track NOT_FOUND
+                        this.max_tracks_in_folder = this.track
+                    if (this.repeat_mode === eMp3Repeat.wiederholen) { // am Ende wiederholen ab 1. Titel
+                        this.track = 1
+                        this.play_track()
+                    }
+                    break
+                case YX5300.ResponseType.TRACK_COMPLETED:
+                    //handleResponseTrackCompleted(payload) 
+                    // At end of playback we receive up to two TRACK_COMPLETED events.
+                    // We use the 1st TRACK_COMPLETED event to notify playback as complete
+                    // or to advance folder play. A following 2nd event with same playload is ignored
+                    if (this.previous_track_completed_response !== payload) {
+                        if (this.onMp3TrackCompletedEventHandler)
+                            this.onMp3TrackCompletedEventHandler(this.folder, this.track) // Event auslösen
+                        this.play_status = 0 // 0 Stopped, 1 Playing, 2 P
+
+                        if (this.repeat_mode === eMp3Repeat.folder) {
+                            this.track++                            // hier wird der Titel track+1 gestartet
+                            this.play_track()
+                        } else if (this.playlist && this.repeat_mode === eMp3Repeat.playlist && this.playlist.length > ++this.play_index) {
+                            this.folder = Math.idiv(this.playlist[this.play_index], 1000)   // 0 xx___ Ordner bis 99
+                            this.track = this.playlist[this.play_index] % 1000              // 1 __xxx Track bis 255
+                            this.play_track()                       // hier wird der nächste Titel in der Playlist gestartet
+                        }
+                        this.previous_track_completed_response = payload
+                    }
+                    break
+                case YX5300.ResponseType.INIT:
+                    this.sdcard_ready = datenLow
+                    break
+
+                // QUERY bedeutet - es kommt eine Response mit dem CommandCode
+                case YX5300.ResponseType.QUERY_STATUS:
+                    // The data high bytes contains the file store (TF/SD Karte is 2). 0 kein Medium, 1 USB-Stick, 2 SD/TF Karte, 0x10 Sleep-Modus
+                    // The data low byte contains the playback status: stopped=0, playing=1, paused=2.
+                    this.play_status = datenLow // 0 Stopped, 1 Playing, 2 Paused // response.payload & 0xFF
+                    break
+                case YX5300.ResponseType.QUERY_VOLUME:
+                    this.q_QUERY_VOLUME = datenLow
+                    break
+                case YX5300.ResponseType.QUERY_TOTAL_TRACK_COUNT:
+                    this.q_QUERY_TOTAL_TRACK_COUNT = payload
+                    break
+                case YX5300.ResponseType.QUERY_TRACK:
+                    this.q_QUERY_TRACK = payload
+                    break
+                case YX5300.ResponseType.QUERY_FOLDER_TRACK_COUNT:
+                    this.q_QUERY_FOLDER_TRACK_COUNT = payload
+                    break
+                case YX5300.ResponseType.QUERY_FOLDER_COUNT:
+                    this.q_QUERY_FOLDER_COUNT = payload
+                    break
+            } // switch
+        }
+
+        public play_track(): void {
+
+
+        }
+
+        private send_command(command: Buffer): void {
+            serial.writeBuffer(command)
+            basic.pause(YX5300.REQUIRED_PAUSE_BETWEEN_COMMANDS_MILLIS)
+        }
+
+
+    }
+
+} // mp3_class.ts

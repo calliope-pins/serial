@@ -44,9 +44,10 @@ namespace serial { // mp3_class.ts
 
             //control.inBackground(() => this.read_serial_background())
 
-            mp3_run_command(e_mp3_command.RESET)    // Block
-            this.send_command(YX5300.unmute())
-            mp3_set_volume(30)                    // Block
+            // im constructor keine Blöcke mit mp3. aufrufen!
+            //mp3_run_command(e_mp3_command.RESET)    // Block
+            //  this.send_command(YX5300.unmute())
+            // mp3_set_volume(30)                    // Block
         }
 
         private read_serial_background() {

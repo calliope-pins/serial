@@ -45,11 +45,11 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
     // let q_sdCardReady = 0 // 0 nicht bereit 2 SD bereit (1 wäre USB Stick); Ergebnis von INIT; nur für mp3Status-Block
 
     // QUERY bedeutet - es kommt eine Response mit dem CommandCode
-   // let q_QUERY_VOLUME = 0 // 
-   // let q_QUERY_TOTAL_TRACK_COUNT = 0
-   // let q_QUERY_TRACK = 0
-   // let q_QUERY_FOLDER_TRACK_COUNT = 0
-   // let q_QUERY_FOLDER_COUNT = 0
+    // let q_QUERY_VOLUME = 0 // 
+    // let q_QUERY_TOTAL_TRACK_COUNT = 0
+    // let q_QUERY_TRACK = 0
+    // let q_QUERY_FOLDER_TRACK_COUNT = 0
+    // let q_QUERY_FOLDER_COUNT = 0
 
     // ========== group="MP3 beim Start" subcategory="MP3" color=#000080
 
@@ -58,9 +58,13 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
 
     //% group="Serial MP3 Player YX6300" subcategory="MP3 Player" color=#000080
     //% block="MP3 Player RX %rx TX %tx" weight=8
-    // rx.defl=DigitalPin.C16 tx.defl=DigitalPin.C17
+    //% rx.defl=SerialPin.C16 tx.defl=SerialPin.C17
     export function mp3_connect(rx: SerialPin, tx: SerialPin): void {
         mp3 = new mp3_class(rx, tx)
+        
+        mp3_run_command(e_mp3_command.RESET)    // Block
+        mp3.send_command(YX5300.unmute())
+        mp3_set_volume(30)                      // Block
         /* 
                 serial.redirect(mp3RX as number, mp3TX as number, BaudRate.BaudRate9600)
                 serial.setRxBufferSize(32)
@@ -111,18 +115,18 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
         sdCardReady,
         //% block="Abspielstatus (=1 Playing)"
         playStatus,
-/* 
-        // QUERY bedeutet - es kommt eine Response mit dem CommandCode
-        //% block="4e Anzahl Titel im Ordner:"
-        qFOLDER_TRACK_COUNT,
-        //% block="43 Lautstärke"
-        qVOLUME,
-        //% block="48 Anzahl Audiodateien auf der SD Karte"
-        qTOTAL_TRACK_COUNT,
-        //% block="4c globaler FAT-Dateiindex auf der SD Karte"
-        qTRACK,
-        //% block="4f Anzahl Ordner, Unterordner auf der SD Karte"
-        qFOLDER_COUNT */
+        /* 
+                // QUERY bedeutet - es kommt eine Response mit dem CommandCode
+                //% block="4e Anzahl Titel im Ordner:"
+                qFOLDER_TRACK_COUNT,
+                //% block="43 Lautstärke"
+                qVOLUME,
+                //% block="48 Anzahl Audiodateien auf der SD Karte"
+                qTOTAL_TRACK_COUNT,
+                //% block="4c globaler FAT-Dateiindex auf der SD Karte"
+                qTRACK,
+                //% block="4f Anzahl Ordner, Unterordner auf der SD Karte"
+                qFOLDER_COUNT */
     }
 
     //% group="Serial MP3 Player YX6300" subcategory="MP3 Player" color=#000080
@@ -275,7 +279,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
                 mp3_set_volume(mp3.volume - 1)
                 break
             case e_mp3_command.PAUSE:
-               mp3.send_command(YX5300.pause())
+                mp3.send_command(YX5300.pause())
                 break
             case e_mp3_command.RESUME:
                 mp3.send_command(YX5300.resume())

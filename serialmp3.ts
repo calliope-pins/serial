@@ -369,7 +369,7 @@ Die wichtigsten Eckdaten aus dem Datenblatt auf einen Blick
     }
 
 
-    let onMp3DisplayEventHandler: (zeile: number, von: number, bis: number, text: string) => void
+    export let onMp3DisplayEventHandler: (zeile: number, von: number, bis: number, text: string) => void
 
     //% group="MP3 Ereignisse" subcategory="MP3 Player" color=#000080
     //% block="Display" weight=4

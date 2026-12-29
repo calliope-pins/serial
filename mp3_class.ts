@@ -14,13 +14,13 @@ namespace serial { // mp3_class.ts
         public play_index: number = 0 // aktueller Titel in der Playlist
         public edit_index: number = 0 // aktuelle Eingabezeile in der Playlist (KeyPad)
 
-        private repeat_mode: eMp3Repeat = eMp3Repeat.einmal // bei playMp3TrackFromFolder-Block gespeichert; einmal=0, wiederholen=1, folder=2, playlist=4
-        private last_response_type: YX5300.ResponseType = 0 // != 0 -> Anzeige aktualisieren, wird danach auf 0 gesetzt
-        private max_tracks_in_folder: number = YX5300.MAX_TRACKS_PER_FOLDER // max bei PLAY_NEXT_TRACK; bei TrackNotFound auf q_track gesetzt und bei playMp3TrackFromFolder auf 255
+        public repeat_mode: e_mp3_repeat = e_mp3_repeat.einmal // bei playMp3TrackFromFolder-Block gespeichert; einmal=0, wiederholen=1, folder=2, playlist=4
+        public last_response_type: YX5300.ResponseType = 0 // != 0 -> Anzeige aktualisieren, wird danach auf 0 gesetzt
+        public max_tracks_in_folder: number = YX5300.MAX_TRACKS_PER_FOLDER // max bei PLAY_NEXT_TRACK; bei TrackNotFound auf q_track gesetzt und bei playMp3TrackFromFolder auf 255
         private previous_track_completed_response: number = -1 // verhindert doppelte TrackCompleted Responsen vom MP3 Modul
 
-        private play_status = 0 // 0 Stopped, 1 Playing, 2 Paused; Ergebnis von QUERY_STATUS; nur für mp3Status-Block
-        private sdcard_ready = 0 // 0 nicht bereit 2 SD bereit (1 wäre USB Stick); Ergebnis von INIT; nur für mp3Status-Block
+        public play_status = 0 // 0 Stopped, 1 Playing, 2 Paused; Ergebnis von QUERY_STATUS; nur für mp3Status-Block
+        public sdcard_ready = 0 // 0 nicht bereit 2 SD bereit (1 wäre USB Stick); Ergebnis von INIT; nur für mp3Status-Block
 
         // QUERY bedeutet - es kommt eine Response mit dem CommandCode
         private query_VOLUME = 0 //
@@ -44,7 +44,7 @@ namespace serial { // mp3_class.ts
 
             //control.inBackground(() => this.read_serial_background())
 
-            runMp3Command(eMp3Command.RESET)    // Block
+            mp3_run_command(e_mp3_command.RESET)    // Block
             this.send_command(YX5300.unmute())
             mp3_set_volume(30)                    // Block
         }
@@ -94,7 +94,7 @@ Byte-Index	Bedeutung	Wert (Hex)	Erklärung
                     this.play_status = 0 // 0 Stopped, 1 Playing, 2 Paused
                     if (this.max_tracks_in_folder > this.track) // this.track NOT_FOUND
                         this.max_tracks_in_folder = this.track
-                    if (this.repeat_mode === eMp3Repeat.wiederholen) { // am Ende wiederholen ab 1. Titel
+                    if (this.repeat_mode === e_mp3_repeat.wiederholen) { // am Ende wiederholen ab 1. Titel
                         this.track = 1
                         this.play_track()
                     }
@@ -108,10 +108,10 @@ Byte-Index	Bedeutung	Wert (Hex)	Erklärung
                         if (this.onTrackCompletedEventHandler)
                             this.onTrackCompletedEventHandler(this.folder, this.track) // Event auslösen wenn abonniert
                         this.play_status = 0 // 0 Stopped, 1 Playing, 2 P
-                        if (this.repeat_mode === eMp3Repeat.folder) {
+                        if (this.repeat_mode === e_mp3_repeat.folder) {
                             this.track++                            // hier wird der Titel track+1 gestartet
                             this.play_track()
-                        } else if (this.playlist && this.repeat_mode === eMp3Repeat.playlist && this.playlist.length > ++this.play_index) {
+                        } else if (this.playlist && this.repeat_mode === e_mp3_repeat.playlist && this.playlist.length > ++this.play_index) {
                             this.folder = Math.idiv(this.playlist[this.play_index], 1000)   // 0 xx___ Ordner bis 99
                             this.track = this.playlist[this.play_index] % 1000              // 1 __xxx Track bis 255
                             this.play_track()                       // hier wird der nächste Titel in der Playlist gestartet
@@ -151,7 +151,7 @@ Byte-Index	Bedeutung	Wert (Hex)	Erklärung
             this.previous_track_completed_response = -1
             if (this.folder > 0 && this.folder <= 99 && this.track > 0 && this.track <= 255) {
                 this.send_command(YX5300.playTrackFromFolder(this.track, this.folder)) // Start 1 Titel abspielen
-                if (this.repeat_mode === eMp3Repeat.wiederholen)
+                if (this.repeat_mode === e_mp3_repeat.wiederholen)
                     this.send_command(YX5300.enableRepeatModeForCurrentTrack()) // RepeatMode aktivieren (den selben Titel wiederholen)
                 if (this.onTrackStartedEventHandler)
                     this.onTrackStartedEventHandler(this.folder, this.track) // Event auslösen wenn abonniert

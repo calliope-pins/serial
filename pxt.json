@@ -10,7 +10,8 @@
         "main.ts",
         "README.md",
         "serialmp3.ts",
-        "mp3_class.ts"
+        "mp3_class.ts",
+        "advanced.ts"
     ],
     "testFiles": [
         "test.ts"

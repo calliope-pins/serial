@@ -11,7 +11,9 @@
         "README.md",
         "serialmp3.ts",
         "mp3_class.ts",
-        "advanced.ts"
+        "advanced.ts",
+        "oled.ts",
+        "keypad.ts"
     ],
     "testFiles": [
         "test.ts"
@@ -23,5 +25,5 @@
     "supportedTargets": [
         "calliopemini"
     ],
-    "preferredEditor": "tsprj"
+    "preferredEditor": "blocksprj"
 }

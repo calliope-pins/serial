@@ -10,12 +10,12 @@
         "main.ts",
         "README.md",
         "serial.ts",
-        "advanced.ts",
-        "cytron_at_command_set.ts",
         "serialmp3.ts",
         "mp3_class.ts",
+        "advanced.ts",
         "oled.ts",
-        "keypad.ts"
+        "keypad.ts",
+        "cytron_at_command_set.ts"
     ],
     "testFiles": [
         "test.ts"

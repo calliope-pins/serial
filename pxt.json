@@ -9,10 +9,7 @@
         "main.blocks",
         "main.ts",
         "README.md",
-        "serial.ts",
-        "cytron_at_command_set.ts",
         "serialmp3.ts",
-        "mp3_playlist.ts",
         "mp3_class.ts"
     ],
     "testFiles": [

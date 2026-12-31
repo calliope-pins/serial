@@ -9,6 +9,7 @@
         "main.blocks",
         "main.ts",
         "README.md",
+        "serial.ts",
         "serialmp3.ts",
         "mp3_class.ts",
         "advanced.ts",
